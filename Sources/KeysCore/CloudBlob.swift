@@ -32,6 +32,9 @@ public enum KeysCore {
         case forked
         /// Later than the next version: the versions in between have to be read first.
         case missingVersions
+        /// A device list that drops a device without moving to a newer key epoch: the device
+        /// dropped would still hold the key.
+        case rotationRequired
     }
 }
 
