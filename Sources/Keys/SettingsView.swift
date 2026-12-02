@@ -69,6 +69,7 @@ private struct GeneralSettings: View {
     @AppStorage(Preferences.unlockMinutesKey) private var unlockMinutes = 120
     @AppStorage(Preferences.lockMinutesKey) private var lockMinutes = 0
     @AppStorage(Preferences.lockOnSleepKey) private var lockOnSleep = true
+    @AppStorage(Preferences.revealOnHoverKey) private var revealOnHover = true
     @AppStorage(Preferences.clipboardSecondsKey) private var clipboardSeconds = 30
     @AppStorage(Preferences.appearanceKey) private var appearance = Preferences.Appearance.system
 
@@ -108,6 +109,10 @@ private struct GeneralSettings: View {
                             }
                         }
                     }
+                    Toggle(localized("Mostrar a senha ao passar o ponteiro"), isOn: $revealOnHover)
+                        .toggleStyle(.switch)
+                        .tint(Theme.paper.opacity(0.55))
+                        .help(localized("Desligue se você compartilha a tela: a senha passa a aparecer só pelo olho."))
                     Toggle(localized("Trancar quando o Mac dormir ou a tela bloquear"), isOn: $lockOnSleep)
                         .toggleStyle(.switch)
                         // A step softer than the contrast color, so the white knob still shows on

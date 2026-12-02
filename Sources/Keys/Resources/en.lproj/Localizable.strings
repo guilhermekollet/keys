@@ -313,8 +313,6 @@
 /* An access's panel */
 "Detalhes" = "Details";
 "Mais" = "More";
-"Copiar usuário" = "Copy username";
-"Copiar senha" = "Copy password";
 "Copiado" = "Copied";
 "Mais opções do projeto" = "More project options";
 "Em %@" = "In %@";
@@ -410,3 +408,13 @@
 /* Duplicating accesses */
 "Duplicar em" = "Duplicate in";
 "Duplicado em %@" = "Duplicated in %@";
+
+/* An access's panel, read and edited */
+"Editado %@" = "Edited %@";
+"Editar" = "Edit";
+"Editar (⌘E)" = "Edit (⌘E)";
+"Concluir" = "Done";
+"Site" = "Website";
+"Clique para copiar" = "Click to copy";
+"Mostrar a senha ao passar o ponteiro" = "Show the password under the pointer";
+"Desligue se você compartilha a tela: a senha passa a aparecer só pelo olho." = "Turn this off if you share your screen: the password then shows only with the eye.";

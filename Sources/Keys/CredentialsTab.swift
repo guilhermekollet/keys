@@ -120,13 +120,22 @@ struct CredentialIcon: View {
 /// One access in the panel floating on the project's right; the changes apply as they are typed.
 /// What is done most, opening and copying, sits on top; the details to edit come below, and moving
 /// and deleting wait in "More", away from a stray click.
+/// One access in the panel floating on the project's right. It opens to read, as in Passwords: a
+/// click on a line copies it, and the password shows while the pointer is over it. Edit turns the
+/// lines into fields (a new access starts there); Cancel puts back what was there when editing
+/// began, Done goes back to reading. Changes apply as they are typed, as before.
 struct CredentialEditor: View {
     @Binding var credential: Credential
     let close: () -> Void
     let destinations: () -> [CredentialDestination]
     let move: (Project.ID) -> Void
     var duplicate: (Project.ID) -> Void = { _ in }
+    /// Opens on the fields, for the screenshots `--snapshot` takes.
+    var startsEditing = false
     let delete: () -> Void
+    @State private var editing = false
+    /// The access as it was when editing began, for Cancel.
+    @State private var before: Credential?
     @State private var revealed = false
     @State private var generator = PasswordGenerator()
     @State private var showsGenerator = false
@@ -134,131 +143,216 @@ struct CredentialEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-                .padding([.horizontal, .top], 18)
-                .padding(.bottom, 14)
+            if editing {
+                editHeader
+                    .padding([.horizontal, .top], 18)
+                    .padding(.bottom, 14)
+            } else {
+                HStack {
+                    Spacer()
+                    IconButton(symbol: "xmark", help: localized("Fechar"), action: close)
+                        .keyboardShortcut(.cancelAction)
+                }
+                .padding([.horizontal, .top], 12)
+            }
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if hasSomethingToUse {
-                        actions
-                    }
-                    section(localized("Detalhes")) {
-                        VStack(spacing: 0) {
-                            row(localized("Tipo")) {
-                                Picker(localized("Tipo"), selection: $credential.kind) {
-                                    ForEach(Credential.Kind.allCases) { kind in
-                                        Label(kind.label, systemImage: kind.symbol).tag(kind)
-                                    }
-                                }
-                                .labelsHidden()
-                                .pickerStyle(.menu)
-                                .buttonStyle(.plain)
-                                .fixedSize()
-                                Spacer(minLength: 0)
-                            }
-                            RowDivider()
-                            row(localized("Nome")) {
-                                TextField(localized("Painel da Vercel, banco de produção…"), text: $credential.title)
-                                    .textFieldStyle(.plain)
-                                    .font(.system(size: 12.5))
-                            }
-                            RowDivider()
-                            row(localized("Endereço")) {
-                                TextField("https://", text: $credential.url)
-                                    .textFieldStyle(.plain)
-                                    .font(.system(size: 12.5, design: .monospaced))
-                            }
-                            RowDivider()
-                            row(localized("Usuário")) {
-                                TextField(localized("Usuário"), text: $credential.username)
-                                    .textFieldStyle(.plain)
-                                    .font(.system(size: 12.5, design: .monospaced))
-                            }
-                            RowDivider()
-                            row(localized("Senha")) {
-                                Group {
-                                    if revealed {
-                                        TextField(localized("Senha"), text: $credential.password)
-                                    } else {
-                                        SecureField(localized("Senha"), text: $credential.password)
-                                    }
-                                }
-                                .textFieldStyle(.plain)
-                                .font(.system(size: 12.5, design: .monospaced))
-                                IconButton(symbol: revealed ? "eye.slash" : "eye", help: revealed ? localized("Ocultar") : localized("Mostrar")) {
-                                    withAnimation(.easeOut(duration: 0.15)) { revealed.toggle() }
-                                }
-                                IconButton(symbol: "wand.and.stars", help: localized("Gerar senha"), color: Theme.accent) {
-                                    showsGenerator.toggle()
-                                }
-                                .popover(isPresented: $showsGenerator, arrowEdge: .bottom) {
-                                    GeneratorPopover(generator: $generator) { password in
-                                        credential.password = password
-                                        revealed = true
-                                        showsGenerator = false
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
-                    RecoveryCodesSection(codes: $credential.recoveryCodes)
-                    section(localized("Notas")) {
-                        TextEditor(text: $credential.notes)
-                            .font(.system(size: 12.5))
-                            .scrollContentBackground(.hidden)
-                            .padding(6)
-                            .frame(minHeight: 96)
-                            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
+                Group {
+                    if editing { editContent } else { readContent }
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 18)
             }
             .scrollBounceBehavior(.basedOnSize)
-
-            HStack {
-                moreMenu
-                Spacer()
-                Button(localized("Pronto"), action: close)
-                    .buttonStyle(PillButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+            footer
         }
         .foregroundStyle(Theme.paper)
         .tint(Theme.accent)
         .onChange(of: credential.password) { credential.updatedAt = Date() }
         .onChange(of: credential.recoveryCodes) { credential.updatedAt = Date() }
+        .onAppear {
+            // A new access has nothing to read yet.
+            if credential.isEmpty || startsEditing { beginEditing() }
+        }
+    }
+
+    // MARK: Reading
+
+    private var readContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(spacing: 8) {
+                CredentialIcon(symbol: credential.displaySymbol, size: 56)
+                Text(credential.displayTitle.isEmpty ? localized("Sem nome") : credential.displayTitle)
+                    .font(Theme.display(21))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                Text(localized("Editado \(credential.updatedAt.formatted(.relative(presentation: .named).locale(Interface.locale)))"))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 4)
+
+            let fields = credential.readFields
+            if !fields.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(fields, id: \.self) { field in
+                        if field != fields.first { RowDivider() }
+                        CopyRow(field: field, value: credential.value(of: field), webURL: field == .url ? webURL : nil)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            if !credential.recoveryCodes.isEmpty {
+                RecoveryCodesSection(codes: $credential.recoveryCodes)
+            }
+            if !credential.notes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(localized("Notas"))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Theme.muted)
+                    Text(credential.notes)
+                        .font(.system(size: 12.5))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(12)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+    }
+
+    // MARK: Editing
+
+    private var editContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            section(localized("Detalhes")) {
+                VStack(spacing: 0) {
+                    row(localized("Tipo")) {
+                        Picker(localized("Tipo"), selection: $credential.kind) {
+                            ForEach(Credential.Kind.allCases) { kind in
+                                Label(kind.label, systemImage: kind.symbol).tag(kind)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .buttonStyle(.plain)
+                        .fixedSize()
+                        Spacer(minLength: 0)
+                    }
+                    RowDivider()
+                    row(localized("Nome")) {
+                        TextField(localized("Painel da Vercel, banco de produção…"), text: $credential.title)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12.5))
+                    }
+                    RowDivider()
+                    row(localized("Endereço")) {
+                        TextField("https://", text: $credential.url)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12.5, design: .monospaced))
+                    }
+                    RowDivider()
+                    row(localized("Usuário")) {
+                        TextField(localized("Usuário"), text: $credential.username)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12.5, design: .monospaced))
+                    }
+                    RowDivider()
+                    row(localized("Senha")) {
+                        Group {
+                            if revealed {
+                                TextField(localized("Senha"), text: $credential.password)
+                            } else {
+                                SecureField(localized("Senha"), text: $credential.password)
+                            }
+                        }
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5, design: .monospaced))
+                        IconButton(symbol: revealed ? "eye.slash" : "eye", help: revealed ? localized("Ocultar") : localized("Mostrar")) {
+                            withAnimation(.easeOut(duration: 0.15)) { revealed.toggle() }
+                        }
+                        IconButton(symbol: "wand.and.stars", help: localized("Gerar senha"), color: Theme.accent) {
+                            showsGenerator.toggle()
+                        }
+                        .popover(isPresented: $showsGenerator, arrowEdge: .bottom) {
+                            GeneratorPopover(generator: $generator) { password in
+                                credential.password = password
+                                revealed = true
+                                showsGenerator = false
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            RecoveryCodesSection(codes: $credential.recoveryCodes)
+            section(localized("Notas")) {
+                TextEditor(text: $credential.notes)
+                    .font(.system(size: 12.5))
+                    .scrollContentBackground(.hidden)
+                    .padding(6)
+                    .frame(minHeight: 96)
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+        }
+    }
+
+    private func beginEditing() {
+        before = credential
+        withAnimation(.easeOut(duration: 0.18)) { editing = true }
+    }
+
+    /// Back to reading, keeping the changes.
+    private func finishEditing() {
+        before = nil
+        revealed = false
+        // A new access closed without anything in it isn't kept (see ProjectView).
+        if credential.isEmpty { close(); return }
+        withAnimation(.easeOut(duration: 0.18)) { editing = false }
+    }
+
+    /// Puts back the access as it was when editing began.
+    private func cancelEditing() {
+        if let before {
+            credential = before
+            // Putting the password back stamps the access as just edited (see `body`); it wasn't.
+            DispatchQueue.main.async { credential.updatedAt = before.updatedAt }
+        }
+        finishEditing()
+    }
+
+    private var footer: some View {
+        HStack(spacing: 8) {
+            if editing {
+                Button(localized("Cancelar"), action: cancelEditing)
+                    .buttonStyle(PillButtonStyle(prominent: false))
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button(localized("Concluir"), action: finishEditing)
+                    .buttonStyle(PillButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+            } else {
+                moreMenu
+                Spacer()
+                Button(action: beginEditing) {
+                    Label(localized("Editar"), systemImage: "pencil")
+                }
+                .buttonStyle(PillButtonStyle())
+                .keyboardShortcut("e", modifiers: .command)
+                .help(localized("Editar (⌘E)"))
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 1) }
     }
 
     /// The address, when it is a page the browser can open.
     private var webURL: URL? {
         guard let url = URL(string: credential.url), let scheme = url.scheme, ["http", "https"].contains(scheme) else { return nil }
         return url
-    }
-
-    private var hasSomethingToUse: Bool {
-        webURL != nil || !credential.username.isEmpty || !credential.password.isEmpty
-    }
-
-    private var actions: some View {
-        HStack(spacing: 8) {
-            if let url = webURL {
-                ActionTile(symbol: "arrow.up.right", title: localized("Abrir"), help: localized("Abrir \(url.host() ?? credential.url)")) {
-                    NSWorkspace.shared.open(url)
-                }
-            }
-            if !credential.username.isEmpty {
-                CopyTile(value: credential.username, symbol: "person", title: localized("Copiar usuário"))
-            }
-            if !credential.password.isEmpty {
-                CopyTile(value: credential.password, secret: true, symbol: "key", title: localized("Copiar senha"))
-            }
-        }
     }
 
     private var moreMenu: some View {
@@ -284,7 +378,7 @@ struct CredentialEditor: View {
         .fixedSize()
     }
 
-    private var header: some View {
+    private var editHeader: some View {
         HStack(spacing: 12) {
             Button {
                 choosingSymbol.toggle()
@@ -317,7 +411,6 @@ struct CredentialEditor: View {
             }
             Spacer(minLength: 8)
             IconButton(symbol: "xmark", help: localized("Fechar"), action: close)
-                .keyboardShortcut(.cancelAction)
         }
     }
 
@@ -344,59 +437,84 @@ struct CredentialEditor: View {
     }
 }
 
-/// A large button with its icon over its name, for what an access is used for most.
-struct ActionTile: View {
-    let symbol: String
-    let title: String
-    var help: String?
-    var highlighted = false
-    let action: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .medium))
-                    .frame(height: 16)
-                Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-            .foregroundStyle(Theme.paper.opacity(highlighted || hovering ? 1 : 0.85))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 6)
-            .background(Theme.paper.opacity(highlighted ? 0.14 : hovering ? 0.1 : 0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
-        .animation(.easeOut(duration: 0.12), value: highlighted)
-        .help(help ?? title)
-    }
-}
-
-/// An action tile that copies `value`, saying "Copied" for a moment.
-struct CopyTile: View {
+/// A line of an access being read: its name, its value (the password masked, shown while the
+/// pointer is over it if Settings allow), and a click anywhere on it copies the value. The address
+/// also has a button to open it.
+struct CopyRow: View {
+    let field: Credential.Field
     let value: String
-    var secret = false
-    let symbol: String
-    let title: String
+    var webURL: URL?
+    @AppStorage(Preferences.revealOnHoverKey) private var revealOnHover = true
+    @State private var hovering = false
+    @State private var revealed = false
     @State private var copied = false
 
+    private var secret: Bool { field == .password }
+
+    private var label: String {
+        switch field {
+        case .username: localized("Usuário")
+        case .password: localized("Senha")
+        case .url: localized("Site")
+        }
+    }
+
+    private var showsValue: Bool { !secret || revealed || (revealOnHover && hovering) }
+
     var body: some View {
-        ActionTile(symbol: copied ? "checkmark" : symbol, title: copied ? localized("Copiado") : title, highlighted: copied) {
-            Clipboard.copy(value, secret: secret)
-            copied = true
-            Task {
-                try? await Task.sleep(for: .seconds(1.2))
-                copied = false
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 66, alignment: .leading)
+            Text(showsValue ? (field == .url ? webURL?.host() ?? value : value) : String(repeating: "•", count: 12))
+                .font(.system(size: 12.5, design: secret ? .monospaced : .default))
+                .foregroundStyle(Theme.paper.opacity(showsValue ? 0.95 : 0.6))
+                .contentTransition(.opacity)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            if hovering || copied {
+                Label(copied ? localized("Copiado") : localized("Copiar"), systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Theme.muted)
+                    .labelStyle(.titleAndIcon)
+                    .fixedSize()
+                    .transition(.opacity)
+            }
+            if secret && !revealOnHover {
+                IconButton(symbol: revealed ? "eye.slash" : "eye", help: revealed ? localized("Ocultar") : localized("Mostrar")) {
+                    withAnimation(.easeOut(duration: 0.15)) { revealed.toggle() }
+                }
+            }
+            if let webURL {
+                IconButton(symbol: "arrow.up.right", help: localized("Abrir \(webURL.host() ?? value)")) {
+                    NSWorkspace.shared.open(webURL)
+                }
             }
         }
-        .accessibilityLabel(title)
+        .frame(minHeight: 38)
+        .padding(.horizontal, 8)
+        .background(Theme.paper.opacity(hovering ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, -8)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .onTapGesture(perform: copy)
+        .help(localized("Clique para copiar"))
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(label)
+        .accessibilityAction(named: localized("Copiar"), copy)
+    }
+
+    private func copy() {
+        Clipboard.copy(value, secret: secret)
+        withAnimation(.easeOut(duration: 0.12)) { copied = true }
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            withAnimation(.easeOut(duration: 0.2)) { copied = false }
+        }
     }
 }
 
