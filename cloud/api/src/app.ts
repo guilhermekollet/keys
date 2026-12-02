@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import type { Config } from "./config.js";
-import type { Db } from "./db.js";
+import { bytes, type Db } from "./db.js";
 import { SecretBox, sha256 } from "./crypto.js";
 import { MiB } from "./formats.js";
 import { accountRoutes } from "./routes/account.js";
@@ -20,6 +20,8 @@ export interface Session {
   id: string;
   accountID: string;
   deviceID: string;
+  /** The device's public signing key (X9.63), as it proved at sign-in. */
+  signingKey: Buffer;
 }
 
 declare module "fastify" {
@@ -52,8 +54,12 @@ export function requireSession(request: FastifyRequest): Session {
 export async function buildApp(context: Omit<Context, "totpBox"> & { logger?: boolean }): Promise<FastifyInstance> {
   const ctx: Context = { ...context, totpBox: new SecretBox(context.config.secretsKey, "totp") };
   const app = Fastify({
-    logger: context.logger ?? false,
-    trustProxy: true,
+    // Method, path and status only: no addresses, headers or bodies.
+    logger: context.logger
+      ? { serializers: { req: (request: { method: string; url: string }) => ({ method: request.method, url: request.url.split("?")[0] }), res: (reply: { statusCode: number }) => ({ statusCode: reply.statusCode }) } }
+      : false,
+    // The first N hops back (Traefik), never an address a client wrote further down the header.
+    trustProxy: (_address: string, hop: number) => hop < ctx.config.trustProxyHops,
     bodyLimit: MiB,
   });
 
@@ -75,11 +81,13 @@ export async function buildApp(context: Omit<Context, "totpBox"> & { logger?: bo
     const authorization = request.headers.authorization;
     if (authorization?.startsWith("Bearer ")) {
       const token = authorization.slice(7).trim();
-      const [row] = await ctx.db.query<{ id: string; account_id: string; device_id: string }>(
-        "UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1 AND expires_at > $2 RETURNING id, account_id, device_id",
+      const [row] = await ctx.db.query<{ id: string; account_id: string; device_id: string; signing_key: unknown }>(
+        `UPDATE sessions s SET last_seen_at = $2 FROM devices d
+         WHERE s.token_hash = $1 AND s.expires_at > $2 AND d.account_id = s.account_id AND d.device_id = s.device_id
+         RETURNING s.id, s.account_id, s.device_id, d.signing_key`,
         [sha256(token), ctx.now()],
       );
-      if (row) request.session = { id: row.id, accountID: row.account_id, deviceID: row.device_id };
+      if (row) request.session = { id: row.id, accountID: row.account_id, deviceID: row.device_id, signingKey: bytes(row.signing_key) };
     }
   });
 

@@ -25,7 +25,8 @@ type Slot = keyof typeof slots;
  * A relay for pairing a device: a trusted device opens a channel and shows its id and token (as a
  * QR code) to the new device, and the two exchange the pairing's messages through it. Each message
  * is written once; the server reads none of them (KeysCore checks them on each side, and the
- * person compares the codes). One channel per account at a time, closed after ten minutes.
+ * person compares the codes). One channel per account at a time, closed after ten minutes; only
+ * the session that opened it speaks for the trusted side.
  */
 export async function pairingRoutes(app: FastifyInstance, ctx: Context): Promise<void> {
   app.post("/pairing", async (request) => {
@@ -35,7 +36,7 @@ export async function pairingRoutes(app: FastifyInstance, ctx: Context): Promise
     const expiresAt = new Date(ctx.now().getTime() + openMinutes * 60_000);
     await ctx.db.transaction(async (db) => {
       await db.query("DELETE FROM pairing_channels WHERE account_id = $1", [session.accountID]);
-      await db.query("INSERT INTO pairing_channels (id, account_id, token_hash, expires_at) VALUES ($1, $2, $3, $4)", [id, session.accountID, hash, expiresAt]);
+      await db.query("INSERT INTO pairing_channels (id, account_id, opener_session, token_hash, expires_at) VALUES ($1, $2, $3, $4, $5)", [id, session.accountID, session.id, hash, expiresAt]);
     });
     return { channelID: id, token, expiresAt };
   });
@@ -76,11 +77,11 @@ export async function pairingRoutes(app: FastifyInstance, ctx: Context): Promise
   });
 }
 
-type Channel = { account_id: string; token_hash: unknown; tokenMatches: boolean } & Record<Slot, string | null>;
+type Channel = { account_id: string; opener_session: string; token_hash: unknown; tokenMatches: boolean } & Record<Slot, string | null>;
 
 async function openChannel(ctx: Context, query: Context["db"]["query"], request: FastifyRequest, id: string, lock: string): Promise<Channel> {
   const [row] = await query<Omit<Channel, "tokenMatches">>(
-    `SELECT account_id, token_hash, commitment, challenge, request, delivery FROM pairing_channels WHERE id = $1 AND expires_at > $2 ${lock}`,
+    `SELECT account_id, opener_session, token_hash, commitment, challenge, request, delivery FROM pairing_channels WHERE id = $1 AND expires_at > $2 ${lock}`,
     [id, ctx.now()],
   );
   if (!row) throw new Refusal(404, "notFound");
@@ -89,9 +90,12 @@ async function openChannel(ctx: Context, query: Context["db"]["query"], request:
   return { ...row, tokenMatches };
 }
 
-/** Which side of the channel the caller is: the trusted device (signed in to the account), or the new one (with the token). */
+/**
+ * Which side of the channel the caller is: the trusted device (the very session that opened it),
+ * or the new one (with the token).
+ */
 function sideOf(request: FastifyRequest, channel: Channel): "trusted" | "new" | null {
-  if (request.session?.accountID === channel.account_id) return "trusted";
+  if (request.session?.id === channel.opener_session) return "trusted";
   if (channel.tokenMatches) return "new";
   return null;
 }

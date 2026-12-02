@@ -213,6 +213,8 @@ public struct DeviceSigner: Sendable {
         case blob = "keys-cloud/sign/blob/1"
         case deviceList = "keys-cloud/sign/device-list/1"
         case keyDelivery = "keys-cloud/sign/key-delivery/1"
+        /// Signing in: proves to the server that the device holds its key (`LoginProof`).
+        case login = "keys-cloud/sign/login/1"
     }
 
     public let deviceID: UUID
@@ -244,5 +246,37 @@ public struct DeviceSigner: Sendable {
 
     private static func labelled(_ data: Data, _ purpose: Purpose) -> Data {
         Data(purpose.rawValue.utf8) + Data([0]) + data
+    }
+}
+
+/// What a device sends when it signs in or signs up, so the server ties the session to the
+/// device's signing key: the server keeps the key, and takes versions, device lists and deliveries
+/// only when signed by a key it holds for the account. A stolen session token alone, without the
+/// key in the device's Secure Enclave, can't write anything. The statement is bound to the account,
+/// the device and the time (the server accepts a few minutes of clock drift, and each sign-in also
+/// spends a one-time authenticator code).
+public struct LoginProof: Codable, Equatable, Sendable {
+    public var deviceID: UUID
+    /// P256, X9.63.
+    public var signingKey: Data
+    /// Seconds since 1970.
+    public var timestamp: Int64
+    public var signature: Data
+
+    public init(signer: DeviceSigner, accountID: UUID, at date: Date = Date()) throws {
+        deviceID = signer.deviceID
+        signingKey = signer.publicKey.x963Representation
+        timestamp = Int64(date.timeIntervalSince1970.rounded(.down))
+        signature = try signer.sign(Self.statement(accountID: accountID, deviceID: deviceID, timestamp: timestamp), for: .login)
+    }
+
+    static func statement(accountID: UUID, deviceID: UUID, timestamp: Int64) -> Data {
+        Data("keys-cloud/login/1|\(accountID.uuidString.lowercased())|\(deviceID.uuidString.lowercased())|\(timestamp)".utf8)
+    }
+
+    /// Whether the proof is good for `accountID` (the server's check, here for the shared vectors).
+    func isValid(accountID: UUID) -> Bool {
+        guard let key = try? P256.Signing.PublicKey(x963Representation: signingKey) else { return false }
+        return DeviceSigner.verify(signature, of: Self.statement(accountID: accountID, deviceID: deviceID, timestamp: timestamp), for: .login, by: key)
     }
 }

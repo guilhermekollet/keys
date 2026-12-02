@@ -27,9 +27,9 @@ export function sameBytes(a: Buffer, b: Buffer): boolean {
  * derived from the master password and the account secret key, so this only keeps a stolen
  * database from serving as a list of logins.
  */
-export function hashLoginSecret(secret: Buffer, salt: Buffer): Promise<Buffer> {
+export function hashLoginSecret(secret: Buffer, salt: Buffer, cost = 16): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    scrypt(secret, salt, 32, { N: 1 << 16, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }, (error, key) => (error ? reject(error) : resolve(key)));
+    scrypt(secret, salt, 32, { N: 1 << cost, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }, (error, key) => (error ? reject(error) : resolve(key)));
   });
 }
 
@@ -59,15 +59,18 @@ export class SecretBox {
     this.key = Buffer.from(hkdfSync("sha256", Buffer.from(secretsKey), Buffer.alloc(0), `keys-cloud/${label}/1`, 32));
   }
 
-  seal(plain: Buffer): Buffer {
+  /** Sealed for `context` (the account's id, say): opened under another, it fails. */
+  seal(plain: Buffer, context: string): Buffer {
     const nonce = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.key, nonce);
+    cipher.setAAD(Buffer.from(context, "utf8"));
     const sealed = Buffer.concat([cipher.update(plain), cipher.final()]);
     return Buffer.concat([nonce, sealed, cipher.getAuthTag()]);
   }
 
-  open(box: Buffer): Buffer {
+  open(box: Buffer, context: string): Buffer {
     const decipher = createDecipheriv("aes-256-gcm", this.key, box.subarray(0, 12));
+    decipher.setAAD(Buffer.from(context, "utf8"));
     decipher.setAuthTag(box.subarray(box.length - 16));
     return Buffer.concat([decipher.update(box.subarray(12, box.length - 16)), decipher.final()]);
   }

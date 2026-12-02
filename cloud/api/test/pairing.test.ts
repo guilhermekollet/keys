@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type Account, advance, b64, type Harness, harness, signUp } from "./helpers.js";
+import { type Account, advance, b64, type Harness, harness, logIn, signUp, TestDevice } from "./helpers.js";
 
 let h: Harness;
 let account: Account;
@@ -36,6 +36,15 @@ describe("the pairing relay", () => {
     expect((await put(channelID, "commitment", { x: 2 }, newDevice)).json().error).toBe("alreadySent");
     expect((await put(channelID, "challenge", { x: 1 }, newDevice)).json().error).toBe("notYours");
     expect((await get(channelID, "challenge", newDevice)).json().error).toBe("notYet");
+  });
+
+  it("speaks for the trusted side only through the session that opened it", async () => {
+    const { channelID, token } = await open();
+    await put(channelID, "commitment", { x: 1 }, { "x-pairing-token": token });
+    advance(h, 30);
+    const other = (await logIn(h, account, new TestDevice())).json();
+    expect((await put(channelID, "challenge", { x: 1 }, { authorization: `Bearer ${other.token}` })).json().error).toBe("notYours");
+    expect((await put(channelID, "challenge", { x: 1 }, account.auth)).statusCode).toBe(200);
   });
 
   it("is closed to anyone without the token or the account", async () => {

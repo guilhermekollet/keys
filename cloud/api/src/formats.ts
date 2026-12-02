@@ -57,6 +57,7 @@ export const deliverySchema = z.object({
   sealed: b64(1, 4096),
   signature: b64(64, 64),
 });
+export type Delivery = z.infer<typeof deliverySchema>;
 
 const method = z.union([
   z.object({ password: z.object({ serverSalt: b64(16, 64), iterations: z.number().int().min(600_000).max(10_000_000) }) }).strict(),
@@ -82,17 +83,38 @@ export function envelopeMethod(envelope: Envelope): "password" | "recoveryKey" |
 /** A device's public signing key: P256, X9.63 uncompressed (65 bytes, starting 0x04). */
 export const publicKey = b64(65, 65).refine((text) => canonicalBase64(text)?.[0] === 4, "uncompressed P256 key");
 
-const signed = (header: string, sealed: string): Buffer =>
-  sha256(Buffer.concat([Buffer.from(`${header}|`, "utf8"), canonicalBase64(sealed) ?? Buffer.alloc(0)]));
+/** `LoginProof`: the device, its signing key, when, and its signature of that. */
+export const loginProofSchema = z.object({
+  deviceID: uuid,
+  signingKey: publicKey,
+  timestamp: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  signature: b64(64, 64),
+});
+export type LoginProof = z.infer<typeof loginProofSchema>;
 
-/** `CloudBlob.head.hash`: SHA-256 of the header, "|", and the sealed bytes. */
-export function blobHash(blob: Blob): Buffer {
-  const header = [blob.format, blob.accountID.toLowerCase(), blob.version, blob.previousHash, blob.keyEpoch, blob.deviceID.toLowerCase(), blob.createdAtMillis].join("|");
-  return signed(header, blob.sealed);
+const signed = (header: string, sealed: string): Buffer => Buffer.concat([Buffer.from(`${header}|`, "utf8"), canonicalBase64(sealed) ?? Buffer.alloc(0)]);
+
+/** `CloudBlob.signedBytes`: the header, "|", and the sealed bytes. */
+export function blobSignedBytes(blob: Blob): Buffer {
+  return signed([blob.format, blob.accountID.toLowerCase(), blob.version, blob.previousHash, blob.keyEpoch, blob.deviceID.toLowerCase(), blob.createdAtMillis].join("|"), blob.sealed);
 }
+
+/** `DeviceList.signedBytes`. */
+export function deviceListSignedBytes(list: DeviceList): Buffer {
+  return signed([list.format, list.accountID.toLowerCase(), list.version, list.previousHash, list.keyEpoch, list.signerID.toLowerCase()].join("|"), list.sealed);
+}
+
+/** `KeyDelivery.signedBytes`: what it is bound to (the ephemeral key's bytes last), "|", the sealed bytes. */
+export function deliverySignedBytes(delivery: Delivery): Buffer {
+  const bound = Buffer.concat([
+    Buffer.from([delivery.format, delivery.accountID.toLowerCase(), delivery.recipientID.toLowerCase(), delivery.senderID.toLowerCase(), delivery.list.version, delivery.list.hash, delivery.list.epoch, ""].join("|"), "utf8"),
+    canonicalBase64(delivery.ephemeralKey) ?? Buffer.alloc(0),
+  ]);
+  return Buffer.concat([bound, Buffer.from("|", "utf8"), canonicalBase64(delivery.sealed) ?? Buffer.alloc(0)]);
+}
+
+/** `CloudBlob.head.hash`: SHA-256 of the signed bytes. */
+export const blobHash = (blob: Blob): Buffer => sha256(blobSignedBytes(blob));
 
 /** `DeviceList.head.hash`. */
-export function deviceListHash(list: DeviceList): Buffer {
-  const header = [list.format, list.accountID.toLowerCase(), list.version, list.previousHash, list.keyEpoch, list.signerID.toLowerCase()].join("|");
-  return signed(header, list.sealed);
-}
+export const deviceListHash = (list: DeviceList): Buffer => sha256(deviceListSignedBytes(list));

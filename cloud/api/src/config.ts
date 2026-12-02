@@ -12,6 +12,15 @@ export interface Config {
   sessionDays: number;
   /** Sign-up and sign-in attempts allowed per address per minute. */
   authPerMinute: number;
+  /**
+   * Proxies in front of the API whose X-Forwarded-For is trusted (Traefik in Coolify: 1). The rate
+   * limits key on the address this leaves, so it must not count a hop a client controls.
+   */
+  trustProxyHops: number;
+  /** What one account may store in all (versions, device lists, deliveries), in bytes. */
+  quotaBytes: number;
+  /** scrypt's cost for login secrets, as log2(N): 16 (64 MiB) in production; tests use less. */
+  loginHashCost: number;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -28,5 +37,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webOrigin,
     sessionDays: Math.min(Math.max(Number(env.SESSION_DAYS ?? 30), 1), 90),
     authPerMinute: Math.max(Number(env.AUTH_PER_MINUTE ?? 10), 1),
+    trustProxyHops: Math.max(Number(env.TRUST_PROXY_HOPS ?? 1), 0),
+    quotaBytes: Math.max(Number(env.QUOTA_MIB ?? 256), 1) * 1024 * 1024,
+    loginHashCost: 16,
   };
 }
