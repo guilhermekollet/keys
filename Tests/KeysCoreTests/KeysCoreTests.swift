@@ -30,6 +30,20 @@ struct CloudBlobTests {
 
     @Test func aRetiredKeyEpochIsRefused() {
         #expect(blobChain(.oldEpoch) == "rolledBack")
+        #expect(sealingUnderARetiredKey() == "rolledBack")
+        #expect(epochGoesBack() == "rolledBack")
+    }
+
+    @Test func aNewDeviceWalksTheChainAcrossARotation() {
+        #expect(newDeviceAfterRotation() == "v2, v1: rolledBack")
+    }
+
+    @Test func aFirstVersionIsTrustedOnFirstUseOnly() {
+        #expect(firstSeen() == "v2")
+    }
+
+    @Test func openedContentsStartAtIndexZero() {
+        #expect(firstByteOfOpened() == 0x5A)
     }
 
     @Test func anAbsurdDateCannotCrashTheApp() {
@@ -77,6 +91,15 @@ struct KeyEnvelopeTests {
 
     @Test func oneServerSaltCannotServeManyAccounts() {
         #expect(sameServerSaltGivesDifferentSecrets())
+        #expect(pipeInIdentityIsUnambiguous())
+    }
+
+    @Test func theEmailIsReadTheSameEverywhere() {
+        // The steps the web app follows too: trim ASCII spaces, tabs and line breaks, NFC, lower case.
+        #expect(normalized("  Pessoa@Example.COM\n") == "pessoa@example.com")
+        #expect(normalized("Jose\u{0301}@x.com") == "jos\u{00E9}@x.com")
+        // Other spaces are part of the name, as JavaScript's own rules would differ on them.
+        #expect(normalized("\u{00A0}a@x.com") == "\u{00A0}a@x.com")
     }
 
     @Test func theLoginSecretOpensNothingAndNeedsTheSecretKey() {

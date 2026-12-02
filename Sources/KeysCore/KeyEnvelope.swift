@@ -69,7 +69,8 @@ public struct KeyEnvelope: Codable, Equatable, Sendable {
 
     /// The vault key, if this envelope is this account's, of an epoch no older than
     /// `currentEpoch` (so an old envelope the server replays doesn't hand back a retired key), and
-    /// the password and secret key open it.
+    /// the password and secret key open it. `currentEpoch` comes from this device's chain head
+    /// (and later the authenticated device list), never from the server.
     public func open(password: String, secretKey: AccountSecretKey, identity: String, accountID expected: UUID, currentEpoch: UInt32) throws -> VaultKey {
         guard case .password(let serverSalt, let iterations) = method else { throw KeysCore.Failure.cannotOpen }
         try check(expected, currentEpoch)
@@ -150,13 +151,26 @@ public enum MasterPassword {
     /// precomputed pass). The password is read in Unicode NFC, so "ç" typed either way is the same.
     public static func derive(_ password: String, secretKey: AccountSecretKey, identity: String, accountID: UUID, serverSalt: Data, iterations: Int) throws -> Keys {
         guard iterationRange.contains(iterations), serverSalt.count >= 16, serverSalt.count <= 64 else { throw KeysCore.Failure.unknownFormat }
-        let normalizedIdentity = identity.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().precomposedStringWithCanonicalMapping
-        let salt = Data(SHA256.hash(data: Data("keys-cloud/password-salt/1|\(accountID.uuidString.lowercased())|\(normalizedIdentity)|".utf8) + serverSalt))
+        // The identity hashed on its own first, so nothing in it (an email may contain "|") can
+        // shift the boundary with the salt that follows.
+        let identityHash = Data(SHA256.hash(data: Data(normalizedIdentity(identity).utf8)))
+        let salt = Data(SHA256.hash(data: Data("keys-cloud/password-salt/1|\(accountID.uuidString.lowercased())|".utf8) + identityHash + serverSalt))
         let stretched = try pbkdf2(password.precomposedStringWithCanonicalMapping, salt: salt, iterations: iterations)
         let master = SymmetricKey(data: stretched + secretKey.bytes)
         let wrapping = HKDF<SHA256>.deriveKey(inputKeyMaterial: master, salt: salt, info: Data("keys-cloud/password-wrap/1".utf8), outputByteCount: 32)
         let login = HKDF<SHA256>.deriveKey(inputKeyMaterial: master, salt: salt, info: Data("keys-cloud/password-login/1".utf8), outputByteCount: 32)
         return Keys(wrappingKey: wrapping, loginSecret: login.withUnsafeBytes { Data($0) })
+    }
+
+    /// The sign-in name as the derivation reads it, the same on every platform: ASCII spaces,
+    /// tabs and line breaks trimmed from both ends, Unicode NFC, then lower case. (The web app
+    /// follows these steps exactly; test vectors keep the two in line.)
+    public static func normalizedIdentity(_ identity: String) -> String {
+        let trimmable: Set<Character> = [" ", "\t", "\n", "\r"]
+        var text = Substring(identity)
+        while let first = text.first, trimmable.contains(first) { text = text.dropFirst() }
+        while let last = text.last, trimmable.contains(last) { text = text.dropLast() }
+        return String(text).precomposedStringWithCanonicalMapping.lowercased()
     }
 
     /// Whether a master password is long enough to set: 12 characters at the least. (The

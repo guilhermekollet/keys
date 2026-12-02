@@ -58,14 +58,22 @@ public struct VaultKey: Sendable {
     public var rawRepresentation: Data { key.withUnsafeBytes { Data($0) } }
 }
 
-/// The last version of the vault this device accepted: where the chain stands.
+/// The last version of the vault this device accepted: where the chain stands, and the key epoch
+/// it reached, which never goes back down the chain.
 public struct ChainHead: Codable, Equatable, Sendable {
     public let version: UInt64
     /// SHA-256 of that version's signed bytes (never of its signature, which a server could rewrite).
     public let hash: Data
+    public let epoch: UInt32
+
+    public init(version: UInt64, hash: Data, epoch: UInt32) {
+        self.version = version
+        self.hash = hash
+        self.epoch = epoch
+    }
 
     /// Before any version: the first one names this as its parent.
-    public static let start = ChainHead(version: 0, hash: Data(repeating: 0, count: 32))
+    public static let start = ChainHead(version: 0, hash: Data(repeating: 0, count: 32), epoch: 0)
 }
 
 /// One version of the vault as the server stores it: a plain header and the contents sealed with
@@ -104,11 +112,13 @@ public struct CloudBlob: Codable, Equatable, Sendable {
     var signedBytes: Data { header + Data("|".utf8) + sealed }
 
     /// Where the chain stands once this version is accepted.
-    public var head: ChainHead { ChainHead(version: version, hash: Data(SHA256.hash(data: signedBytes))) }
+    public var head: ChainHead { ChainHead(version: version, hash: Data(SHA256.hash(data: signedBytes)), epoch: keyEpoch) }
 
     /// Seals `contents` (the vault, encoded) as the version after `parent`, written by `device`.
     public static func seal(_ contents: Data, with vaultKey: VaultKey, accountID: UUID, after parent: ChainHead, device: DeviceSigner, at date: Date = Date()) throws -> CloudBlob {
         guard parent.version < UInt64.max else { throw KeysCore.Failure.unknownFormat }
+        // Never under a key older than the chain already reached: a retired key stays retired.
+        guard vaultKey.epoch >= parent.epoch else { throw KeysCore.Failure.rolledBack }
         var blob = CloudBlob(
             accountID: accountID, version: parent.version + 1, previousHash: parent.hash, keyEpoch: vaultKey.epoch,
             deviceID: device.deviceID, createdAtMillis: Int64((date.timeIntervalSince1970 * 1000).rounded(.down)),
@@ -119,23 +129,49 @@ public struct CloudBlob: Codable, Equatable, Sendable {
         return blob
     }
 
-    /// The contents, once the blob is known to be this account's, sealed under the current
-    /// epoch, signed by a trusted device, and the next link of the chain this device holds
-    /// (`known`, `.start` for a device that has seen none): the same version again only if it is
-    /// the very same, otherwise exactly the one after.
+    /// Checks that this version is this account's, signed by a trusted device, and the next link
+    /// of the chain this device holds (`known`): the same version again only if it is the very
+    /// same, otherwise exactly the one after, at a key epoch no lower than the chain reached. It
+    /// decrypts nothing, so a device catching up (or new) can walk versions sealed under keys it
+    /// no longer holds. Returns where the chain stands after it.
+    @discardableResult
+    public func verifyLink(accountID expected: UUID, trustedDevices: [UUID: P256.Signing.PublicKey], after known: ChainHead) throws -> ChainHead {
+        try verifySignature(accountID: expected, trustedDevices: trustedDevices)
+        if version < known.version { throw KeysCore.Failure.rolledBack }
+        if version == known.version {
+            guard head.hash == known.hash else { throw KeysCore.Failure.forked }
+            return known
+        }
+        guard version == known.version + 1 else { throw KeysCore.Failure.missingVersions }
+        guard previousHash == known.hash else { throw KeysCore.Failure.forked }
+        guard keyEpoch >= known.epoch else { throw KeysCore.Failure.rolledBack }
+        return head
+    }
+
+    /// The contents of the version to read: `verifyLink`, then sealed under exactly the key held
+    /// (an older epoch is a retired key: refused).
     public func open(with vaultKey: VaultKey, accountID expected: UUID, trustedDevices: [UUID: P256.Signing.PublicKey], after known: ChainHead) throws -> Data {
+        try verifyLink(accountID: expected, trustedDevices: trustedDevices, after: known)
+        return try decrypt(with: vaultKey)
+    }
+
+    /// The first version a device ever reads, when it has no chain to check it against: trusted
+    /// on first use, as long as it is this account's, signed by a trusted device and sealed
+    /// under the key held. Only until the authenticated device list gives new devices a
+    /// checkpoint; every version after it is checked with `open`.
+    public func openFirstSeen(with vaultKey: VaultKey, accountID expected: UUID, trustedDevices: [UUID: P256.Signing.PublicKey]) throws -> Data {
+        try verifySignature(accountID: expected, trustedDevices: trustedDevices)
+        return try decrypt(with: vaultKey)
+    }
+
+    private func verifySignature(accountID expected: UUID, trustedDevices: [UUID: P256.Signing.PublicKey]) throws {
         guard format == Self.format, previousHash.count == 32 else { throw KeysCore.Failure.unknownFormat }
         guard accountID == expected else { throw KeysCore.Failure.cannotOpen }
         guard let publicKey = trustedDevices[deviceID],
               DeviceSigner.verify(signature, of: signedBytes, for: .blob, by: publicKey) else { throw KeysCore.Failure.untrustedSignature }
-        if version < known.version { throw KeysCore.Failure.rolledBack }
-        if version == known.version {
-            guard head.hash == known.hash else { throw KeysCore.Failure.forked }
-        } else if version == known.version + 1 {
-            guard previousHash == known.hash else { throw KeysCore.Failure.forked }
-        } else {
-            throw KeysCore.Failure.missingVersions
-        }
+    }
+
+    private func decrypt(with vaultKey: VaultKey) throws -> Data {
         if keyEpoch < vaultKey.epoch { throw KeysCore.Failure.rolledBack }
         guard keyEpoch == vaultKey.epoch else { throw KeysCore.Failure.cannotOpen }
         do {
@@ -158,7 +194,8 @@ public struct CloudBlob: Codable, Equatable, Sendable {
         guard padded.count >= 8 else { throw KeysCore.Failure.cannotOpen }
         let length = padded.prefix(8).reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
         guard length <= UInt64(padded.count - 8) else { throw KeysCore.Failure.cannotOpen }
-        return padded.dropFirst(8).prefix(Int(length))
+        // A copy, so its indices start at 0 like any other Data.
+        return Data(padded.dropFirst(8).prefix(Int(length)))
     }
 }
 

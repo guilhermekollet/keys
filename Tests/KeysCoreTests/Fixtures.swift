@@ -55,7 +55,7 @@ func blobChain(_ change: BlobChange) -> String {
         case .sameVersionSameContent: known = v2.head
         case .skipsAhead: known = .start
         case .wrongParent:
-            v2 = try CloudBlob.seal(Data("fork".utf8), with: key, accountID: account, after: ChainHead(version: 1, hash: Data(repeating: 9, count: 32)), device: device.signer)
+            v2 = try CloudBlob.seal(Data("fork".utf8), with: key, accountID: account, after: ChainHead(version: 1, hash: Data(repeating: 9, count: 32), epoch: 1), device: device.signer)
         case .oldEpoch: openKey = try VaultKey(rawRepresentation: key.rawRepresentation, epoch: 2)
         case .hugeDate:
             var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(v2)) as! [String: Any]
@@ -70,6 +70,75 @@ func blobChain(_ change: BlobChange) -> String {
         return String(decoding: data, as: UTF8.self)
     }
 }
+
+/// A new device, holding only the key of epoch 2, catching up on a chain whose first version was
+/// sealed under epoch 1 (before a rotation): it walks v1's link without decrypting, then opens v2.
+func newDeviceAfterRotation() -> String {
+    describe {
+        let old = VaultKey(epoch: 1), new = VaultKey(epoch: 2), device = Device()
+        let v1 = try CloudBlob.seal(Data("v1".utf8), with: old, accountID: account, after: .start, device: device.signer)
+        let v2 = try CloudBlob.seal(Data("v2".utf8), with: new, accountID: account, after: v1.head, device: device.signer)
+        let head = try v1.verifyLink(accountID: account, trustedDevices: device.trusted, after: .start)
+        // v1 itself can't be read with the new key: it is a retired epoch.
+        let readingOld = describe { _ = try v1.open(with: new, accountID: account, trustedDevices: device.trusted, after: .start); return "opened" }
+        let data = try v2.open(with: new, accountID: account, trustedDevices: device.trusted, after: head)
+        return "\(String(decoding: data, as: UTF8.self)), v1: \(readingOld)"
+    }
+}
+
+/// After the chain reached epoch 2, a next version sealed under epoch 1 (say, by a removed device
+/// that still has the old key, with the server's help).
+func epochGoesBack() -> String {
+    describe {
+        let old = VaultKey(epoch: 1), new = VaultKey(epoch: 2), device = Device()
+        let v1 = try CloudBlob.seal(Data("v1".utf8), with: new, accountID: account, after: .start, device: device.signer)
+        // Built by hand: `seal` itself refuses an epoch below its parent's.
+        var v2 = try CloudBlob.seal(Data("v2".utf8), with: old, accountID: account, after: ChainHead(version: 1, hash: v1.head.hash, epoch: 0), device: device.signer)
+        v2.signature = try device.signer.sign(v2.signedBytes, for: .blob)
+        _ = try v2.verifyLink(accountID: account, trustedDevices: device.trusted, after: v1.head)
+        return "accepted"
+    }
+}
+
+/// Sealing under a key older than the chain's.
+func sealingUnderARetiredKey() -> String {
+    describe {
+        let device = Device()
+        let v1 = try CloudBlob.seal(Data("v1".utf8), with: VaultKey(epoch: 2), accountID: account, after: .start, device: device.signer)
+        _ = try CloudBlob.seal(Data("v2".utf8), with: VaultKey(epoch: 1), accountID: account, after: v1.head, device: device.signer)
+        return "sealed"
+    }
+}
+
+/// A first version read by a device with no chain yet.
+func firstSeen() -> String {
+    describe {
+        let key = VaultKey(), device = Device()
+        let v1 = try CloudBlob.seal(Data("v1".utf8), with: key, accountID: account, after: .start, device: device.signer)
+        let v2 = try CloudBlob.seal(Data("v2".utf8), with: key, accountID: account, after: v1.head, device: device.signer)
+        return String(decoding: try v2.openFirstSeen(with: key, accountID: account, trustedDevices: device.trusted), as: UTF8.self)
+    }
+}
+
+/// The opened contents' first byte, read by index 0.
+func firstByteOfOpened() -> UInt8? {
+    let key = VaultKey(), device = Device()
+    guard let blob = try? CloudBlob.seal(Data([0x5A, 1, 2]), with: key, accountID: account, after: .start, device: device.signer),
+          let data = try? blob.open(with: key, accountID: account, trustedDevices: device.trusted, after: .start) else { return nil }
+    return data[0]
+}
+
+/// The login secrets for the identity "x" with a server salt starting with "|", and for "x|":
+/// whether they differ.
+func pipeInIdentityIsUnambiguous() -> Bool {
+    let iterations = MasterPassword.iterationRange.lowerBound
+    let rest = Data(repeating: 4, count: 16)
+    guard let a = try? MasterPassword.derive("pw", secretKey: secretKey, identity: "x", accountID: account, serverSalt: Data("|".utf8) + rest, iterations: iterations),
+          let b = try? MasterPassword.derive("pw", secretKey: secretKey, identity: "x|", accountID: account, serverSalt: rest + Data([4]), iterations: iterations) else { return false }
+    return a.loginSecret != b.loginSecret
+}
+
+func normalized(_ identity: String) -> String { MasterPassword.normalizedIdentity(identity) }
 
 /// Whether a blob read back from JSON (as the server returns it) still opens.
 func blobSurvivesJSON() -> Bool {
