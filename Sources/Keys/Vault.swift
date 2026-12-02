@@ -537,6 +537,29 @@ final class Vault: ObservableObject {
         projects = projects.movingCredential(id, from: source, to: destination, at: Date())
     }
 
+    /// Puts a copy of an access in another project and offers to open it there.
+    func duplicateCredential(_ id: Credential.ID, from source: Project.ID, to destination: Project.ID) {
+        let result = projects.duplicatingCredential(id, from: source, to: destination, at: Date())
+        guard let copy = result.copy else { return }
+        projects = result.projects
+        let name = project(destination)?.name ?? ""
+        Toaster.shared.show(Toast(
+            text: localized("Duplicado em \(name)"), symbol: "plus.square.on.square", seconds: 6,
+            actionTitle: localized("Abrir"),
+            action: { [weak self] in self?.open(copy, in: destination) }
+        ))
+    }
+
+    /// An access the project page should open in its panel as soon as it shows (see ProjectView).
+    @Published var credentialToOpen: Credential.ID?
+
+    /// Shows the project `projectID` with the access `id` open in its panel.
+    func open(_ id: Credential.ID, in projectID: Project.ID) {
+        section = .all
+        selection = projectID
+        credentialToOpen = id
+    }
+
     // MARK: Putting back
 
     /// Puts back an access deleted from the project with `projectID`, where it was.

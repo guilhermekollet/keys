@@ -163,6 +163,7 @@ struct ProjectItemsView: View {
                             open: { editing = $0 },
                             destinations: { vault.projects.credentialDestinations(from: project.id) },
                             move: moveCredential,
+                            duplicate: { vault.duplicateCredential($0, from: project.id, to: $1) },
                             delete: { deletingCredential = $0 }
                         )
                     }

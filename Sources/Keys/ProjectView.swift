@@ -50,7 +50,8 @@ struct ProjectView: View {
                     credential: credential,
                     close: close,
                     destinations: { vault.projects.credentialDestinations(from: project.id) },
-                    move: { move(id, to: $0) }
+                    move: { move(id, to: $0) },
+                    duplicate: { vault.duplicateCredential(id, from: project.id, to: $0) }
                 ) {
                     deletingCredential = id
                 }
@@ -66,6 +67,12 @@ struct ProjectView: View {
             }
         }
         .animation(.smooth(duration: 0.25), value: editing == nil)
+        // An access asked to open from elsewhere (a copy just made, from its notice) opens here.
+        .onChange(of: vault.credentialToOpen, initial: true) { _, id in
+            guard let id, project.credentials.contains(where: { $0.id == id }) else { return }
+            editing = id
+            vault.credentialToOpen = nil
+        }
         // The accesses' icons, in the list and in the panel, are drawn in the project's style.
         .environment(\.iconStyle, project.iconStyle)
         // An access closed without anything typed in it isn't kept.

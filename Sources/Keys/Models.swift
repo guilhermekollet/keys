@@ -400,6 +400,24 @@ extension [Project] {
         result[to].updatedAt = date
         return result
     }
+
+    /// A copy of the access `id` put at the end of `destination`, and the copy's id; the original
+    /// stays as it is. The copy is an access of its own (new id, never moved). Recovery codes stay
+    /// with the original: each works once, and two lists of them would drift apart as they're used.
+    func duplicatingCredential(_ id: Credential.ID, from source: Project.ID, to destination: Project.ID, at date: Date) -> (projects: [Project], copy: Credential.ID?) {
+        guard source != destination,
+              let from = firstIndex(where: { $0.id == source }),
+              let to = firstIndex(where: { $0.id == destination }), !self[to].isArchived,
+              var copy = self[from].credentials.first(where: { $0.id == id }) else { return (self, nil) }
+        copy.id = UUID()
+        copy.movedAt = nil
+        copy.updatedAt = date
+        copy.recoveryCodes = []
+        var result = self
+        result[to].credentials.append(copy)
+        result[to].updatedAt = date
+        return (result, copy.id)
+    }
 }
 
 // MARK: Search
