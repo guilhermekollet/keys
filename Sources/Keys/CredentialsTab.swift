@@ -306,6 +306,9 @@ struct CredentialEditor: View {
 
     /// Back to reading, keeping the changes.
     private func finishEditing() {
+        // Any change counts as an edit for "Edited…", not only the password's (Cancel brings
+        // back what was there, so it changes nothing).
+        if let before, before != credential { credential.updatedAt = Date() }
         before = nil
         revealed = false
         // A new access closed without anything in it isn't kept (see ProjectView).
