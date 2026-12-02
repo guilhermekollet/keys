@@ -440,25 +440,6 @@ extension [Project] {
 
 // MARK: Search
 
-extension Project {
-    /// Whether every word of `query` appears somewhere in the project, ignoring case and accents.
-    /// Secret values (passwords and variable values) are never searched.
-    func matches(_ query: String) -> Bool {
-        let words = Search.words(query)
-        guard !words.isEmpty else { return true }
-        let haystack = searchableText
-        return words.allSatisfy { haystack.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-    }
-
-    private var searchableText: String {
-        var parts = [name, summary, context, localPath] + tags
-        parts += links.flatMap { [$0.title, $0.url] }
-        parts += environments.flatMap { [$0.name] + $0.variables.map(\.key) }
-        parts += credentials.flatMap { [$0.title, $0.url, $0.username] }
-        return parts.joined(separator: "\n")
-    }
-}
-
 // What the project's list search looks at: names, usernames and addresses, never a value or a
 // password, like every search in the app.
 

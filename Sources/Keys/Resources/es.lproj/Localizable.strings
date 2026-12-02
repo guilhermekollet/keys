@@ -409,6 +409,16 @@
 "Duplicar em" = "Duplicar en";
 "Duplicado em %@" = "Duplicado en %@";
 
+/* Where the sidebar search found a project */
+"no projeto acima" = "en el proyecto de arriba";
+"nas etiquetas" = "en las etiquetas";
+"na descrição" = "en la descripción";
+"acesso %@" = "acceso %@";
+"link %@" = "enlace %@";
+"variável %@" = "variable %@";
+"num endereço" = "en una dirección";
+"no contexto" = "en el contexto";
+"na pasta" = "en la carpeta";
 /* An access's panel, read and edited */
 "Editado %@" = "Editado %@";
 "Editar" = "Editar";

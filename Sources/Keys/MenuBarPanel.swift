@@ -132,7 +132,7 @@ struct MenuBarPanel: View {
             if searching {
                 // Inside a project, a search covers its subprojects too.
                 let inside = ProjectTree.descendantIDs(of: project.id, in: vault.projects)
-                let projects = vault.projects.filter { inside.contains($0.id) && !$0.isArchived && $0.matches(query) }
+                let projects = ProjectSearch.rank(vault.projects, query: query).map(\.project).filter { inside.contains($0.id) }
                 let items = Search.items(in: project, among: vault.projects, query: query)
                 results(projects: projects, items: items)
             } else {
@@ -162,7 +162,7 @@ struct MenuBarPanel: View {
             }
         } else {
             results(
-                projects: vault.projects.filter { !$0.isArchived && $0.matches(query) },
+                projects: ProjectSearch.rank(vault.projects, query: query).map(\.project),
                 items: Search.quickMatches(in: vault.projects, query: query, limit: 12)
             )
         }

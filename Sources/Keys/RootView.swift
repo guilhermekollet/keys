@@ -283,13 +283,14 @@ struct MainView: View {
         }
     }
 
-    private var filtered: [Project] {
-        vault.projects.filter { !$0.isArchived && $0.matches(query) }
+    /// What the search finds, best first, each with where it was found (see ProjectSearch).
+    private var hits: [ProjectSearch.Hit] {
+        ProjectSearch.rank(vault.projects, query: query)
     }
 
     /// The projects in the order the sidebar shows them, for moving with the arrow keys.
     private var visibleOrder: [Project.ID] {
-        guard Search.words(query).isEmpty else { return searchResults.map(\.id) }
+        guard Search.words(query).isEmpty else { return hits.map(\.id) }
         return sidebarRows.map(\.id)
     }
 
@@ -298,9 +299,6 @@ struct MainView: View {
         ProjectTree.visibleRows(unfolded: unfolded, in: vault.projects)
     }
 
-    private var searchResults: [Project] {
-        filtered.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
 
     /// Unfolds the projects above `id`, so the open project is never hidden in a folded group.
     private func reveal(_ id: Project.ID?) {
@@ -499,10 +497,11 @@ struct MainView: View {
                         })
                 }
             } else {
-                // A search shows what matched as a flat list, each with the path to it.
-                ForEach(searchResults) { project in
-                    SelectableProjectRow(project: project, path: ProjectTree.ancestors(of: project, in: vault.projects).map(\.name))
-                        .contextMenu { rowActions(project) }
+                // A search shows what it found as a flat list, best first, each with the path to it
+                // and, when not by its name, where it was found.
+                ForEach(hits) { hit in
+                    SelectableProjectRow(project: hit.project, path: ProjectTree.ancestors(of: hit.project, in: vault.projects).map(\.name), note: hit.reason?.label)
+                        .contextMenu { rowActions(hit.project) }
                 }
             }
         }
@@ -544,7 +543,7 @@ struct MainView: View {
                     Button(localized("Novo projeto")) { vault.addProject() }
                         .buttonStyle(PillButtonStyle())
                 }
-            } else if filtered.isEmpty {
+            } else if !Search.words(query).isEmpty && hits.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
         }
@@ -638,6 +637,8 @@ struct SidebarDropDelegate: DropDelegate {
 struct SelectableProjectRow: View {
     let project: Project
     var path: [String] = []
+    /// Where a search found it, when not by its name.
+    var note: String?
     /// For a project with subprojects, whether they show; nil for one without.
     var expanded: Bool? = nil
     var toggle: () -> Void = {}
@@ -649,7 +650,7 @@ struct SelectableProjectRow: View {
         Button {
             vault.selection = project.id
         } label: {
-            ProjectRow(project: project, path: path, selected: selected, trailingRoom: expanded == nil ? 0 : 20)
+            ProjectRow(project: project, path: path, note: note, selected: selected, trailingRoom: expanded == nil ? 0 : 20)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -713,6 +714,8 @@ struct ProjectRow: View {
     let project: Project
     /// The names of the projects above it, shown when the tree isn't (in a search).
     var path: [String] = []
+    /// Where a search found it, when not by its name: shown after the path, in its own tone.
+    var note: String?
     /// The open project: a quiet surface behind it and its name in semibold, in the app's own
     /// colors rather than the system's accent.
     var selected = false
@@ -728,7 +731,26 @@ struct ProjectRow: View {
                     .font(.system(size: 14, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Theme.paper : Theme.paper.opacity(0.85))
                     .lineLimit(1)
-                if !path.isEmpty {
+                if let note {
+                    HStack(spacing: 4) {
+                        // Where it was found says more here than the path, which gives way first.
+                        if !path.isEmpty {
+                            Text(path.joined(separator: " › "))
+                                .foregroundStyle(Theme.muted)
+                                .truncationMode(.tail)
+                            Text("·").foregroundStyle(Theme.muted)
+                        }
+                        HStack(spacing: 3) {
+                            Image(systemName: "text.magnifyingglass")
+                                .font(.system(size: 9.5, weight: .medium))
+                            Text(note)
+                        }
+                        .layoutPriority(1)
+                    }
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.paper.opacity(0.7))
+                    .lineLimit(1)
+                } else if !path.isEmpty {
                     Text(path.joined(separator: " › "))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.muted)
