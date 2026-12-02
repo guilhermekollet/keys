@@ -73,4 +73,10 @@ struct BreachCheckTests {
         let off = PasswordReview.review([project], now: dateAt(hour: 12), breaches: false)
         #expect(off.map(\.credential.title) == ["Weak"])
     }
+
+    @Test func checksAreOnUntilTurnedOff() {
+        #expect(breachChecksOn(stored: "none"))
+        #expect(breachChecksOn(stored: "on"))
+        #expect(!breachChecksOn(stored: "off"))
+    }
 }

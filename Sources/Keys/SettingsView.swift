@@ -70,7 +70,7 @@ private struct GeneralSettings: View {
     @AppStorage(Preferences.lockMinutesKey) private var lockMinutes = 0
     @AppStorage(Preferences.lockOnSleepKey) private var lockOnSleep = true
     @AppStorage(Preferences.revealOnHoverKey) private var revealOnHover = true
-    @AppStorage(Preferences.checkBreachesKey) private var checkBreaches = false
+    @AppStorage(Preferences.checkBreachesKey) private var checkBreaches = true
     @AppStorage(Preferences.clipboardSecondsKey) private var clipboardSeconds = 30
     @AppStorage(Preferences.appearanceKey) private var appearance = Preferences.Appearance.system
 

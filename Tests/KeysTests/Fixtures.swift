@@ -987,3 +987,13 @@ func positionsAfterSaving() -> [String] {
           let read = try? Vault.decode(data).projects else { return ["failed"] }
     return read.map { "\($0.name):\($0.position.map { "\($0)" } ?? "none")" }
 }
+
+/// Whether breach checks are on with nothing set, after setting `stored` ("on", "off", "none"),
+/// read the way the app reads it, in throwaway defaults.
+func breachChecksOn(stored: String) -> Bool {
+    let suite = "keys.tests.breaches.\(UUID().uuidString)"
+    guard let defaults = UserDefaults(suiteName: suite) else { return false }
+    defer { defaults.removePersistentDomain(forName: suite) }
+    if stored != "none" { defaults.set(stored == "on", forKey: Preferences.checkBreachesKey) }
+    return defaults.object(forKey: Preferences.checkBreachesKey) as? Bool ?? true
+}

@@ -5,7 +5,8 @@ import Foundation
 /// password leaving the Mac: its SHA-1 is computed here and only the first five characters of that
 /// hash are sent (k-anonymity). The service answers with every hash ending it knows under that
 /// prefix (padded to hundreds, so the answer's size says nothing either), and the match is made
-/// here. Off unless turned on in Settings: it is the one thing in the app that reaches the network.
+/// here. On by default, and can be turned off in Settings: it is the one thing in the app that
+/// reaches the network.
 /// https://haveibeenpwned.com/API/v3#PwnedPasswords
 enum BreachCheck {
     /// A password's SHA-1, in upper-case hex, cut where the service wants it: the five characters
