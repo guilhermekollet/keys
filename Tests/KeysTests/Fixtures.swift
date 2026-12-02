@@ -148,9 +148,11 @@ func quickMatchTitles(_ query: String) -> [String] {
     }
 }
 
-/// The sample projects whose name matches `query` in the sidebar search.
+/// The sample projects the sidebar search finds for `query`, in its order (all of them, by
+/// name, for an empty query, as the sidebar then shows the whole tree).
 func projectsMatching(_ query: String) -> [String] {
-    SampleVault.projects.filter { $0.matches(query) }.map(\.name)
+    if Search.words(query).isEmpty { return SampleVault.projects.map(\.name) }
+    return ProjectSearch.rank(SampleVault.projects, query: query).map(\.project.name)
 }
 
 // MARK: Translations

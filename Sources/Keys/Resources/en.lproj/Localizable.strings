@@ -410,3 +410,14 @@
 /* Duplicating accesses */
 "Duplicar em" = "Duplicate in";
 "Duplicado em %@" = "Duplicated in %@";
+
+/* Where the sidebar search found a project */
+"no projeto acima" = "in the project above";
+"nas etiquetas" = "in the tags";
+"na descrição" = "in the summary";
+"acesso %@" = "access %@";
+"link %@" = "link %@";
+"variável %@" = "variable %@";
+"num endereço" = "in an address";
+"no contexto" = "in the context";
+"na pasta" = "in the folder";
