@@ -84,8 +84,10 @@ enum ProjectSearch {
             Field(words: project.tags.flatMap(words), weight: 30, allowInside: false, reason: .tags),
             Field(words: words(project.summary), weight: 15, allowInside: false, reason: .summary),
         ]
-        fields += project.credentials.map { Field(words: words($0.title) + words($0.username), weight: 10, allowInside: false, reason: .access($0.displayTitle)) }
-        fields += project.links.map { Field(words: words($0.title), weight: 10, allowInside: false, reason: .link($0.title)) }
+        // A thing without a name is said as such, never as an empty "access ".
+        let unnamed = localized("Sem nome")
+        fields += project.credentials.map { Field(words: words($0.title) + words($0.username), weight: 10, allowInside: false, reason: .access($0.displayTitle.isEmpty ? unnamed : $0.displayTitle)) }
+        fields += project.links.map { Field(words: words($0.title), weight: 10, allowInside: false, reason: .link($0.title.isEmpty ? unnamed : $0.title)) }
         fields += project.environments.flatMap(\.variables).map { Field(words: words($0.key), weight: 8, allowInside: false, reason: .variable($0.key)) }
         fields.append(Field(words: (project.credentials.map(\.url) + project.links.map(\.url)).flatMap(words), weight: 6, allowInside: false, reason: .address))
         fields.append(Field(words: words(project.context), weight: 5, allowInside: false, reason: .context))

@@ -66,4 +66,11 @@ struct ProjectSearchTests {
     @Test func anEmptyQueryFindsNothing() {
         #expect(names("  - ", in: [Project(name: "Loja")]).isEmpty)
     }
+
+    @Test func aThingWithoutANameIsNotSaidEmpty() {
+        var project = Project(name: "Loja")
+        project.credentials = [Credential(username: "deploybot")]
+        let hit = ProjectSearch.rank([project], query: "deploy").first
+        #expect(hit?.reason == .access(localized("Sem nome")))
+    }
 }
