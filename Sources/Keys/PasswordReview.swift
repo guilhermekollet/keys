@@ -6,10 +6,13 @@ import Foundation
 enum PasswordReview {
     /// Why a password is worth changing, the most pressing first.
     enum Concern: Comparable, Hashable {
+        /// Seen in public breaches this many times (only once breach checks are on).
+        case breached(Int)
         case reused, weak, old
 
         var label: String {
             switch self {
+            case .breached(let times): localized("Apareceu em \(times) vazamentos")
             case .reused: localized("Repetida em outro acesso")
             case .weak: localized("Senha fraca")
             case .old: localized("Sem troca há mais de 2 anos")
@@ -27,15 +30,15 @@ enum PasswordReview {
 
     /// How many accesses have each concern, for the start page.
     struct Counts: Equatable {
-        var weak = 0, reused = 0, old = 0
-        var total: Int { weak + reused + old }
+        var breached = 0, weak = 0, reused = 0, old = 0
+        var total: Int { breached + weak + reused + old }
     }
 
     /// After this long without a change, a password is suggested for a change.
     static let maximumAge: TimeInterval = 2 * 365 * 24 * 3600
 
     /// The accesses in projects in use with something worth a look, the most pressing first.
-    static func review(_ projects: [Project], now: Date = Date()) -> [Finding] {
+    static func review(_ projects: [Project], now: Date = Date(), breaches: Bool = Preferences.checkBreaches) -> [Finding] {
         let active = projects.filter { !$0.isArchived }
         var uses: [String: Int] = [:]
         for credential in active.flatMap(\.credentials) where !credential.password.isEmpty {
@@ -45,6 +48,7 @@ enum PasswordReview {
         for project in active {
             for credential in project.credentials where !credential.password.isEmpty {
                 var concerns: [Concern] = []
+                if breaches, let times = credential.breachCount, times > 0 { concerns.append(.breached(times)) }
                 if uses[credential.password, default: 0] > 1 { concerns.append(.reused) }
                 if isWeak(credential.password) { concerns.append(.weak) }
                 if now.timeIntervalSince(credential.passwordDate) > maximumAge { concerns.append(.old) }
@@ -57,6 +61,7 @@ enum PasswordReview {
     static func counts(_ findings: [Finding]) -> Counts {
         var counts = Counts()
         for finding in findings {
+            if case .breached? = finding.concerns.first { counts.breached += 1 }
             if finding.concerns.contains(.weak) { counts.weak += 1 }
             if finding.concerns.contains(.reused) { counts.reused += 1 }
             if finding.concerns.contains(.old) { counts.old += 1 }

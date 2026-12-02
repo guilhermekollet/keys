@@ -129,6 +129,10 @@ struct Credential: Codable, Identifiable, Hashable {
     /// When the password was last set, for the password review; nil in vaults from before it was
     /// kept (see `passwordDate`).
     var passwordChangedAt: Date?
+    /// How many times this password was seen in public breaches, and when that was checked (see
+    /// BreachCheck); nil until checked, and cleared when the password changes.
+    var breachCount: Int?
+    var breachCheckedAt: Date?
 
     enum Kind: String, Codable, CaseIterable, Identifiable {
         case website, database, server, apiKey, email, other
@@ -637,5 +641,7 @@ extension Credential {
         movedAt = try container.decodeIfPresent(Date.self, forKey: .movedAt)
         recoveryCodes = try container.value(.recoveryCodes, or: [])
         passwordChangedAt = try? container.decodeIfPresent(Date.self, forKey: .passwordChangedAt)
+        breachCount = try? container.decodeIfPresent(Int.self, forKey: .breachCount)
+        breachCheckedAt = try? container.decodeIfPresent(Date.self, forKey: .breachCheckedAt)
     }
 }

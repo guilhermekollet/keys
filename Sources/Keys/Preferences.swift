@@ -11,6 +11,9 @@ enum Preferences {
     static let appearanceKey = "appearance"
     /// Whether an access's password shows while the pointer is over it (on by default, as in Passwords).
     static let revealOnHoverKey = "revealPasswordOnHover"
+    /// Whether passwords are checked against public breaches (off by default: it reaches the network).
+    static let checkBreachesKey = "checkBreaches"
+    static var checkBreaches: Bool { UserDefaults.standard.bool(forKey: checkBreachesKey) }
 
     /// When the last backup was exported, or nil if none was. It is written as seconds since 2001
     /// (what `@AppStorage` reads as a number); builds before kept a date there, which still counts.

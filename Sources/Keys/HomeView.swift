@@ -419,12 +419,19 @@ struct PasswordReviewCard: View {
         Button { showing = true } label: {
             BentoCard(interactive: !findings.isEmpty) {
                 HStack(spacing: 10) {
-                    Image(systemName: findings.isEmpty ? "checkmark.shield" : "shield.lefthalf.filled")
+                    Image(systemName: counts.breached > 0 ? "exclamationmark.shield" : findings.isEmpty ? "checkmark.shield" : "shield.lefthalf.filled")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.paper.opacity(0.7))
+                        .foregroundStyle(counts.breached > 0 ? Theme.color(.amber) : Theme.paper.opacity(0.7))
                     Text(localized("Revisão de senhas"))
                         .font(.system(size: 12.5, weight: .semibold))
                     Spacer(minLength: 8)
+                    if counts.breached > 0 {
+                        // The one firm note of the review.
+                        Text(counts.breached == 1 ? localized("1 senha apareceu em vazamentos") : localized("\(counts.breached) senhas apareceram em vazamentos"))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.color(.amber))
+                            .lineLimit(1)
+                    }
                     Text(findings.isEmpty ? localized("Tudo em ordem") : Self.summary(counts))
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.muted)
@@ -463,6 +470,18 @@ struct PasswordReviewCard: View {
                     }
                 }
                 .frame(maxHeight: 360)
+                // E-mails in breaches need a paid key and would send the address: the site itself,
+                // in the browser, is the way.
+                Button {
+                    if let url = URL(string: "https://haveibeenpwned.com") { NSWorkspace.shared.open(url) }
+                } label: {
+                    Label(localized("Ver se um e-mail seu vazou, no Have I Been Pwned"), systemImage: "arrow.up.right")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.muted)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 8)
+                .padding(.top, 6)
             }
             .padding(8)
             .frame(width: 420)

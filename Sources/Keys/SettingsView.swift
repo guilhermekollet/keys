@@ -70,6 +70,7 @@ private struct GeneralSettings: View {
     @AppStorage(Preferences.lockMinutesKey) private var lockMinutes = 0
     @AppStorage(Preferences.lockOnSleepKey) private var lockOnSleep = true
     @AppStorage(Preferences.revealOnHoverKey) private var revealOnHover = true
+    @AppStorage(Preferences.checkBreachesKey) private var checkBreaches = false
     @AppStorage(Preferences.clipboardSecondsKey) private var clipboardSeconds = 30
     @AppStorage(Preferences.appearanceKey) private var appearance = Preferences.Appearance.system
 
@@ -113,6 +114,11 @@ private struct GeneralSettings: View {
                         .toggleStyle(.switch)
                         .tint(Theme.paper.opacity(0.55))
                         .help(localized("Desligue se você compartilha a tela: a senha passa a aparecer só pelo olho."))
+                    Toggle(localized("Verificar se as senhas apareceram em vazamentos"), isOn: $checkBreaches)
+                        .toggleStyle(.switch)
+                        .tint(Theme.paper.opacity(0.55))
+                        .help(localized("Consulta o Have I Been Pwned enviando só os 5 primeiros caracteres do hash de cada senha. A senha nunca sai do Mac."))
+                        .onChange(of: checkBreaches) { _, on in if on { vault.scheduleBreachCheck(after: 0) } }
                     Toggle(localized("Trancar quando o Mac dormir ou a tela bloquear"), isOn: $lockOnSleep)
                         .toggleStyle(.switch)
                         // A step softer than the contrast color, so the white knob still shows on
