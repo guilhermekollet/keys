@@ -33,6 +33,9 @@ struct HomeView: View {
                     }
                     .frame(height: Self.rowHeight + 18)
 
+                    PasswordReviewCard(findings: PasswordReview.review(vault.projects))
+                        .frame(width: span(4))
+
                     HStack(alignment: .top, spacing: Self.spacing) {
                         ForEach(featured) { project in
                             HomeProjectCard(project: project, large: true)
@@ -401,5 +404,78 @@ struct AttentionRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+    }
+}
+
+/// The password review, as one quiet line of the start page: all in order, or how many passwords
+/// are worth changing and why, with the list behind it on a click. A recommendation only.
+struct PasswordReviewCard: View {
+    let findings: [PasswordReview.Finding]
+    @EnvironmentObject private var vault: Vault
+    @State private var showing = false
+
+    var body: some View {
+        let counts = PasswordReview.counts(findings)
+        Button { showing = true } label: {
+            BentoCard(interactive: !findings.isEmpty) {
+                HStack(spacing: 10) {
+                    Image(systemName: findings.isEmpty ? "checkmark.shield" : "shield.lefthalf.filled")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Theme.paper.opacity(0.7))
+                    Text(localized("Revisão de senhas"))
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Spacer(minLength: 8)
+                    Text(findings.isEmpty ? localized("Tudo em ordem") : Self.summary(counts))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                    if !findings.isEmpty {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(findings.isEmpty)
+        .fixedSize(horizontal: false, vertical: true)
+        .help(localized("Sugestões para trocar senhas. Nada aqui é obrigatório."))
+        .popover(isPresented: $showing, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(localized("Vale trocar estas senhas quando puder."))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 4)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(findings) { finding in
+                            AttentionRow(
+                                symbol: finding.credential.displaySymbol,
+                                title: finding.credential.displayTitle,
+                                detail: finding.concerns.map(\.label).joined(separator: " · ")
+                            ) {
+                                vault.open(finding.credential.id, in: finding.project.id)
+                                showing = false
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 360)
+            }
+            .padding(8)
+            .frame(width: 420)
+            .keysSurface()
+        }
+    }
+
+    /// "3 fracas · 2 repetidas · 4 com mais de 2 anos", leaving out what there's none of.
+    static func summary(_ counts: PasswordReview.Counts) -> String {
+        var parts: [String] = []
+        if counts.weak > 0 { parts.append(counts.weak == 1 ? localized("1 fraca") : localized("\(counts.weak) fracas")) }
+        if counts.reused > 0 { parts.append(counts.reused == 1 ? localized("1 repetida") : localized("\(counts.reused) repetidas")) }
+        if counts.old > 0 { parts.append(counts.old == 1 ? localized("1 com mais de 2 anos") : localized("\(counts.old) com mais de 2 anos")) }
+        return parts.joined(separator: " · ")
     }
 }

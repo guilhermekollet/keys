@@ -132,6 +132,8 @@ struct CredentialEditor: View {
     var duplicate: (Project.ID) -> Void = { _ in }
     /// Opens on the fields, for the screenshots `--snapshot` takes.
     var startsEditing = false
+    /// Why the password review suggests changing this access's password, if it does.
+    var concerns: [PasswordReview.Concern] = []
     let delete: () -> Void
     @State private var editing = false
     /// The access as it was when editing began, for Cancel.
@@ -167,7 +169,10 @@ struct CredentialEditor: View {
         }
         .foregroundStyle(Theme.paper)
         .tint(Theme.accent)
-        .onChange(of: credential.password) { credential.updatedAt = Date() }
+        .onChange(of: credential.password) {
+            credential.updatedAt = Date()
+            credential.passwordChangedAt = credential.updatedAt
+        }
         .onChange(of: credential.recoveryCodes) { credential.updatedAt = Date() }
         .onAppear {
             // A new access has nothing to read yet.
@@ -202,6 +207,13 @@ struct CredentialEditor: View {
                 }
                 .padding(.horizontal, 12)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            if !concerns.isEmpty {
+                // A suggestion, not a warning: quiet, and gone once the password changes.
+                Label(concerns.map(\.label).joined(separator: " · ") + ". " + localized("Vale trocar quando puder."), systemImage: "shield.lefthalf.filled")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 4)
             }
             if !credential.recoveryCodes.isEmpty {
                 RecoveryCodesSection(codes: $credential.recoveryCodes)
@@ -321,7 +333,10 @@ struct CredentialEditor: View {
         if let before {
             credential = before
             // Putting the password back stamps the access as just edited (see `body`); it wasn't.
-            DispatchQueue.main.async { credential.updatedAt = before.updatedAt }
+            DispatchQueue.main.async {
+                credential.updatedAt = before.updatedAt
+                credential.passwordChangedAt = before.passwordChangedAt
+            }
         }
         finishEditing()
     }

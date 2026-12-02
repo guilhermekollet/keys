@@ -126,6 +126,9 @@ struct Credential: Codable, Identifiable, Hashable {
     var movedAt: Date?
     /// One-time codes to get back into the account, in the order the service gave them.
     var recoveryCodes: [RecoveryCode] = []
+    /// When the password was last set, for the password review; nil in vaults from before it was
+    /// kept (see `passwordDate`).
+    var passwordChangedAt: Date?
 
     enum Kind: String, Codable, CaseIterable, Identifiable {
         case website, database, server, apiKey, email, other
@@ -633,5 +636,6 @@ extension Credential {
         updatedAt = try container.value(.updatedAt, or: Date())
         movedAt = try container.decodeIfPresent(Date.self, forKey: .movedAt)
         recoveryCodes = try container.value(.recoveryCodes, or: [])
+        passwordChangedAt = try? container.decodeIfPresent(Date.self, forKey: .passwordChangedAt)
     }
 }

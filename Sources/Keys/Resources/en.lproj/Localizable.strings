@@ -428,3 +428,19 @@
 "Clique para copiar" = "Click to copy";
 "Mostrar a senha ao passar o ponteiro" = "Show the password under the pointer";
 "Desligue se você compartilha a tela: a senha passa a aparecer só pelo olho." = "Turn this off if you share your screen: the password then shows only with the eye.";
+
+/* Password review */
+"Revisão de senhas" = "Password review";
+"Tudo em ordem" = "All in order";
+"Senha fraca" = "Weak password";
+"Repetida em outro acesso" = "Used in another access";
+"Sem troca há mais de 2 anos" = "Not changed in over 2 years";
+"1 fraca" = "1 weak";
+"%lld fracas" = "%lld weak";
+"1 repetida" = "1 reused";
+"%lld repetidas" = "%lld reused";
+"1 com mais de 2 anos" = "1 over 2 years old";
+"%lld com mais de 2 anos" = "%lld over 2 years old";
+"Vale trocar estas senhas quando puder." = "These passwords are worth changing when you can.";
+"Vale trocar quando puder." = "Worth changing when you can.";
+"Sugestões para trocar senhas. Nada aqui é obrigatório." = "Suggestions for changing passwords. Nothing here is required.";

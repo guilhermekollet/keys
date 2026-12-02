@@ -51,7 +51,8 @@ struct ProjectView: View {
                     close: close,
                     destinations: { vault.projects.credentialDestinations(from: project.id) },
                     move: { move(id, to: $0) },
-                    duplicate: { vault.duplicateCredential(id, from: project.id, to: $0) }
+                    duplicate: { vault.duplicateCredential(id, from: project.id, to: $0) },
+                    concerns: PasswordReview.review(vault.projects).first { $0.id == id }?.concerns ?? []
                 ) {
                     deletingCredential = id
                 }
