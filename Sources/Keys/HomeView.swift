@@ -407,75 +407,154 @@ struct AttentionRow: View {
     }
 }
 
-/// The password review, as one quiet line of the start page: all in order, or how many passwords
-/// are worth changing and why, with the list behind it on a click. A recommendation only.
+/// The password review on the start page: one quiet line (all in order, or how many and why) that
+/// opens in place to the accesses worth a look, most pressing first, each with a way to change its
+/// password. A recommendation only. It starts open when a password was seen in a breach.
 struct PasswordReviewCard: View {
     let findings: [PasswordReview.Finding]
     @EnvironmentObject private var vault: Vault
-    @State private var showing = false
+    @State private var open: Bool?
+    @State private var showsAll = false
+
+    /// How many lines show before "See all".
+    private static let firstLines = 4
 
     var body: some View {
         let counts = PasswordReview.counts(findings)
-        Button { showing = true } label: {
-            BentoCard(interactive: !findings.isEmpty) {
-                HStack(spacing: 10) {
-                    Image(systemName: findings.isEmpty ? "checkmark.shield" : "shield.lefthalf.filled")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.paper.opacity(0.7))
-                    Text(localized("Revisão de senhas"))
-                        .font(.system(size: 12.5, weight: .semibold))
-                    Spacer(minLength: 8)
-                    Text(findings.isEmpty ? localized("Tudo em ordem") : Self.summary(counts))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(1)
-                    if !findings.isEmpty {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Theme.muted)
-                    }
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(findings.isEmpty)
-        .fixedSize(horizontal: false, vertical: true)
-        .help(localized("Sugestões para trocar senhas. Nada aqui é obrigatório."))
-        .popover(isPresented: $showing, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(localized("Vale trocar estas senhas quando puder."))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.horizontal, 8)
-                    .padding(.bottom, 4)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(findings) { finding in
-                            AttentionRow(
-                                symbol: finding.credential.displaySymbol,
-                                title: finding.credential.displayTitle,
-                                detail: finding.concerns.map(\.label).joined(separator: " · ")
-                            ) {
-                                vault.open(finding.credential.id, in: finding.project.id)
-                                showing = false
-                            }
+        let expanded = !findings.isEmpty && (open ?? (counts.breached > 0))
+        VStack(alignment: .leading, spacing: 10) {
+            header(counts, expanded: expanded)
+            if expanded {
+                VStack(spacing: 0) {
+                    let shown = showsAll ? findings : Array(findings.prefix(Self.firstLines))
+                    ForEach(shown) { finding in
+                        if finding.id != shown.first?.id { RowDivider() }
+                        ReviewRow(finding: finding) {
+                            vault.open(finding.credential.id, in: finding.project.id, editing: true)
+                        } openAccess: {
+                            vault.open(finding.credential.id, in: finding.project.id)
                         }
                     }
                 }
-                .frame(maxHeight: 360)
+                .padding(.horizontal, 12)
+                .background(Theme.paper.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .transition(.opacity.combined(with: .move(edge: .top)))
+                HStack(spacing: 14) {
+                    if findings.count > Self.firstLines {
+                        Button(showsAll ? localized("Ver menos") : localized("Ver todas (\(findings.count))")) {
+                            withAnimation(.easeOut(duration: 0.2)) { showsAll.toggle() }
+                        }
+                    }
+                    // E-mails in breaches need a paid key and would send the address: the site
+                    // itself, in the browser, is the way.
+                    Button {
+                        if let url = URL(string: "https://haveibeenpwned.com") { NSWorkspace.shared.open(url) }
+                    } label: {
+                        Label(localized("Ver se um e-mail seu vazou"), systemImage: "arrow.up.right")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    Spacer()
+                    Text(localized("Sugestões, nada obrigatório."))
+                        .foregroundStyle(Theme.muted)
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.paper.opacity(0.7))
             }
-            .padding(8)
-            .frame(width: 420)
-            .keysSurface()
         }
+        .padding(14)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .animation(.easeOut(duration: 0.22), value: expanded)
     }
 
-    /// "3 fracas · 2 repetidas · 4 com mais de 2 anos", leaving out what there's none of.
-    static func summary(_ counts: PasswordReview.Counts) -> String {
-        var parts: [String] = []
-        if counts.weak > 0 { parts.append(counts.weak == 1 ? localized("1 fraca") : localized("\(counts.weak) fracas")) }
-        if counts.reused > 0 { parts.append(counts.reused == 1 ? localized("1 repetida") : localized("\(counts.reused) repetidas")) }
-        if counts.old > 0 { parts.append(counts.old == 1 ? localized("1 com mais de 2 anos") : localized("\(counts.old) com mais de 2 anos")) }
-        return parts.joined(separator: " · ")
+    private func header(_ counts: PasswordReview.Counts, expanded: Bool) -> some View {
+        Button {
+            guard !findings.isEmpty else { return }
+            withAnimation(.easeOut(duration: 0.22)) { open = !expanded }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: counts.breached > 0 ? "exclamationmark.shield" : findings.isEmpty ? "checkmark.shield" : "shield.lefthalf.filled")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(counts.breached > 0 ? Theme.color(.amber) : Theme.paper.opacity(0.7))
+                Text(localized("Revisão de senhas"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                if findings.isEmpty {
+                    Spacer()
+                    Text(localized("Tudo em ordem"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.muted)
+                } else {
+                    HStack(spacing: 6) {
+                        if counts.breached > 0 { ReviewChip(text: counts.breached == 1 ? localized("1 vazada") : localized("\(counts.breached) vazadas"), warning: true) }
+                        if counts.reused > 0 { ReviewChip(text: counts.reused == 1 ? localized("1 repetida") : localized("\(counts.reused) repetidas")) }
+                        if counts.weak > 0 { ReviewChip(text: counts.weak == 1 ? localized("1 fraca") : localized("\(counts.weak) fracas")) }
+                        if counts.old > 0 { ReviewChip(text: counts.old == 1 ? localized("1 antiga") : localized("\(counts.old) antigas")) }
+                    }
+                    .padding(.leading, 4)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(findings.isEmpty ? localized("Nenhuma senha a trocar.") : expanded ? localized("Recolher") : localized("Ver as senhas que vale trocar"))
+    }
+}
+
+/// A count in the review's header; a breach's in amber.
+struct ReviewChip: View {
+    let text: String
+    var warning = false
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(warning ? Theme.color(.amber) : Theme.paper.opacity(0.7))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background((warning ? Theme.color(.amber) : Theme.paper).opacity(warning ? 0.14 : 0.08), in: Capsule())
+            .fixedSize()
+    }
+}
+
+/// An access in the review: its icon, name and project, why, and the way to change it.
+struct ReviewRow: View {
+    let finding: PasswordReview.Finding
+    let change: () -> Void
+    let openAccess: () -> Void
+    @State private var hovering = false
+
+    private var breached: Bool {
+        if case .breached? = finding.concerns.first { return true }
+        return false
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            CredentialIcon(symbol: finding.credential.displaySymbol, size: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(finding.credential.displayTitle.isEmpty ? localized("Sem nome") : finding.credential.displayTitle)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .lineLimit(1)
+                Text("\(finding.project.name) · \(finding.reason)")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(breached ? Theme.color(.amber) : Theme.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Button(localized("Trocar senha"), action: change)
+                .buttonStyle(PillButtonStyle(prominent: breached))
+                .opacity(hovering || breached ? 1 : 0.75)
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: openAccess)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovering)
+        .help(localized("Abrir o acesso"))
     }
 }

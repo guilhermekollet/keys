@@ -28,6 +28,7 @@ final class Vault: ObservableObject {
             if state == .unlocked, projects != oldValue {
                 edited = true
                 scheduleSave()
+                scheduleBreachCheck(after: 3)
             }
         }
     }
@@ -239,6 +240,7 @@ final class Vault: ObservableObject {
             if edited { scheduleSave() }
             if let selection, !projects.contains(where: { $0.id == selection }) { self.selection = nil }
             startAutoLock()
+            scheduleBreachCheck(after: 2)
         } catch let error as KeychainAccessError {
             keyAccessFailed = true
             problem = error.localizedDescription
@@ -306,6 +308,34 @@ final class Vault: ObservableObject {
     private func startAutoLock() {
         guard !isSample else { return }
         autoLock.start(locksAt: { [weak self] in self?.locksAt }) { [weak self] in self?.lock() }
+    }
+
+    // MARK: Breaches
+
+    /// Where breach checks ask; tests put a fake here.
+    var breachFetcher: BreachCheck.Fetcher = BreachCheck.Service()
+    private var breachCheck: Task<Void, Never>?
+
+    /// Checks, after `seconds` of quiet, the passwords due for it, if breach checks are on: after
+    /// unlocking, after edits (a new password), and when the setting is turned on. A password
+    /// typed key by key is checked once, when typing stops.
+    func scheduleBreachCheck(after seconds: Double) {
+        guard state == .unlocked, !isSample, Preferences.checkBreaches else { return }
+        breachCheck?.cancel()
+        breachCheck = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            await self?.checkBreaches()
+        }
+    }
+
+    private func checkBreaches() async {
+        let due = Set(projects.filter { !$0.isArchived }.flatMap(\.credentials).filter { BreachCheck.isDue($0) }.map(\.password))
+        guard !due.isEmpty else { return }
+        // Without the network nothing changes: the other suggestions stand, and it tries again later.
+        guard let counts = try? await BreachCheck.counts(for: due, using: breachFetcher),
+              !Task.isCancelled, state == .unlocked else { return }
+        projects = BreachCheck.applying(counts, at: Date(), to: projects)
     }
 
     // MARK: Saving
@@ -553,10 +583,15 @@ final class Vault: ObservableObject {
     /// An access the project page should open in its panel as soon as it shows (see ProjectView).
     @Published var credentialToOpen: Credential.ID?
 
-    /// Shows the project `projectID` with the access `id` open in its panel.
-    func open(_ id: Credential.ID, in projectID: Project.ID) {
+    /// Whether `credentialToOpen` opens on its fields, to change its password.
+    @Published var openForEditing = false
+
+    /// Shows the project `projectID` with the access `id` open in its panel, on its fields when
+    /// `editing`.
+    func open(_ id: Credential.ID, in projectID: Project.ID, editing: Bool = false) {
         section = .all
         selection = projectID
+        openForEditing = editing
         credentialToOpen = id
     }
 

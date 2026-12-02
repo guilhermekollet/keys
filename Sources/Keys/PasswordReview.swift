@@ -6,10 +6,13 @@ import Foundation
 enum PasswordReview {
     /// Why a password is worth changing, the most pressing first.
     enum Concern: Comparable, Hashable {
+        /// Seen in public breaches this many times (only once breach checks are on).
+        case breached(Int)
         case reused, weak, old
 
         var label: String {
             switch self {
+            case .breached(let times): localized("Apareceu em \(times) vazamentos")
             case .reused: localized("Repetida em outro acesso")
             case .weak: localized("Senha fraca")
             case .old: localized("Sem troca há mais de 2 anos")
@@ -22,33 +25,40 @@ enum PasswordReview {
         let project: Project
         let credential: Credential
         let concerns: [Concern]
+        /// For a reused password, the other accesses that have it.
+        var sameAs: [String] = []
         var id: Credential.ID { credential.id }
     }
 
     /// How many accesses have each concern, for the start page.
     struct Counts: Equatable {
-        var weak = 0, reused = 0, old = 0
-        var total: Int { weak + reused + old }
+        var breached = 0, weak = 0, reused = 0, old = 0
+        var total: Int { breached + weak + reused + old }
     }
 
     /// After this long without a change, a password is suggested for a change.
     static let maximumAge: TimeInterval = 2 * 365 * 24 * 3600
 
     /// The accesses in projects in use with something worth a look, the most pressing first.
-    static func review(_ projects: [Project], now: Date = Date()) -> [Finding] {
+    static func review(_ projects: [Project], now: Date = Date(), breaches: Bool = Preferences.checkBreaches) -> [Finding] {
         let active = projects.filter { !$0.isArchived }
-        var uses: [String: Int] = [:]
+        var holders: [String: [Credential]] = [:]
         for credential in active.flatMap(\.credentials) where !credential.password.isEmpty {
-            uses[credential.password, default: 0] += 1
+            holders[credential.password, default: []].append(credential)
         }
         var findings: [Finding] = []
         for project in active {
             for credential in project.credentials where !credential.password.isEmpty {
                 var concerns: [Concern] = []
-                if uses[credential.password, default: 0] > 1 { concerns.append(.reused) }
+                if breaches, let times = credential.breachCount, times > 0 { concerns.append(.breached(times)) }
+                let others = holders[credential.password, default: []].filter { $0.id != credential.id }
+                if !others.isEmpty { concerns.append(.reused) }
                 if isWeak(credential.password) { concerns.append(.weak) }
                 if now.timeIntervalSince(credential.passwordDate) > maximumAge { concerns.append(.old) }
-                if !concerns.isEmpty { findings.append(Finding(project: project, credential: credential, concerns: concerns)) }
+                if !concerns.isEmpty {
+                    let names = others.map { $0.displayTitle.isEmpty ? localized("Sem nome") : $0.displayTitle }
+                    findings.append(Finding(project: project, credential: credential, concerns: concerns, sameAs: names))
+                }
             }
         }
         return findings.sorted { ($0.concerns.first ?? .old, $0.credential.displayTitle) < ($1.concerns.first ?? .old, $1.credential.displayTitle) }
@@ -57,6 +67,7 @@ enum PasswordReview {
     static func counts(_ findings: [Finding]) -> Counts {
         var counts = Counts()
         for finding in findings {
+            if case .breached? = finding.concerns.first { counts.breached += 1 }
             if finding.concerns.contains(.weak) { counts.weak += 1 }
             if finding.concerns.contains(.reused) { counts.reused += 1 }
             if finding.concerns.contains(.old) { counts.old += 1 }
@@ -115,6 +126,20 @@ enum PasswordReview {
         "computer", "internet", "access", "master123", "qazwsx", "zaq12wsx", "aaaaaa", "111111",
         "000000", "654321", "123123", "121212", "abcdef", "abcd1234", "1q2w3e4r", "1q2w3e", "q1w2e3r4",
     ]
+}
+
+extension PasswordReview.Finding {
+    /// Why it's worth a look, in a few words: "Seen in 12 breaches", "Same as Supabase", "Weak
+    /// password · Not changed in over 2 years".
+    var reason: String {
+        concerns.map { concern in
+            if concern == .reused, let first = sameAs.first {
+                return sameAs.count == 1 ? localized("Igual a \(first)") : localized("Igual a \(first) e mais \(sameAs.count - 1)")
+            }
+            return concern.label
+        }
+        .joined(separator: " · ")
+    }
 }
 
 extension Credential {

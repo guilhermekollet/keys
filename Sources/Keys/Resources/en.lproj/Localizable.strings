@@ -439,8 +439,27 @@
 "%lld fracas" = "%lld weak";
 "1 repetida" = "1 reused";
 "%lld repetidas" = "%lld reused";
-"1 com mais de 2 anos" = "1 over 2 years old";
-"%lld com mais de 2 anos" = "%lld over 2 years old";
-"Vale trocar estas senhas quando puder." = "These passwords are worth changing when you can.";
 "Vale trocar quando puder." = "Worth changing when you can.";
-"Sugestões para trocar senhas. Nada aqui é obrigatório." = "Suggestions for changing passwords. Nothing here is required.";
+
+/* Breached passwords */
+"Verificar se as senhas apareceram em vazamentos" = "Check whether passwords appeared in breaches";
+"Consulta o Have I Been Pwned enviando só os 5 primeiros caracteres do hash de cada senha. A senha nunca sai do Mac." = "Asks Have I Been Pwned with only the first 5 characters of each password's hash. The password never leaves your Mac.";
+"Apareceu em %lld vazamentos" = "Seen in %lld breaches";
+"Esta senha apareceu em %lld vazamentos públicos. Troque assim que puder." = "This password appeared in %lld public breaches. Change it as soon as you can.";
+
+/* Password review, in place */
+"1 vazada" = "1 breached";
+"%lld vazadas" = "%lld breached";
+"1 antiga" = "1 old";
+"%lld antigas" = "%lld old";
+"Igual a %@" = "Same as %@";
+"Igual a %@ e mais %lld" = "Same as %@ and %lld more";
+"Trocar senha" = "Change password";
+"Abrir o acesso" = "Open the access";
+"Ver todas (%lld)" = "See all (%lld)";
+"Ver menos" = "See less";
+"Ver se um e-mail seu vazou" = "See whether an email of yours leaked";
+"Sugestões, nada obrigatório." = "Suggestions, nothing required.";
+"Nenhuma senha a trocar." = "No passwords to change.";
+"Recolher" = "Collapse";
+"Ver as senhas que vale trocar" = "See the passwords worth changing";

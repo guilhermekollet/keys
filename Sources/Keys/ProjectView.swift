@@ -25,6 +25,8 @@ struct ProjectView: View {
     /// The access open in the panel on the right.
     @State private var editing: Credential.ID?
     @State private var deletingCredential: Credential.ID?
+    /// An access opened from elsewhere to be changed: its panel opens on the fields.
+    @State private var editOnOpen: Credential.ID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -52,6 +54,7 @@ struct ProjectView: View {
                     destinations: { vault.projects.credentialDestinations(from: project.id) },
                     move: { move(id, to: $0) },
                     duplicate: { vault.duplicateCredential(id, from: project.id, to: $0) },
+                    startsEditing: editOnOpen == id,
                     concerns: PasswordReview.review(vault.projects).first { $0.id == id }?.concerns ?? []
                 ) {
                     deletingCredential = id
@@ -71,8 +74,10 @@ struct ProjectView: View {
         // An access asked to open from elsewhere (a copy just made, from its notice) opens here.
         .onChange(of: vault.credentialToOpen, initial: true) { _, id in
             guard let id, project.credentials.contains(where: { $0.id == id }) else { return }
+            editOnOpen = vault.openForEditing ? id : nil
             editing = id
             vault.credentialToOpen = nil
+            vault.openForEditing = false
         }
         // The accesses' icons, in the list and in the panel, are drawn in the project's style.
         .environment(\.iconStyle, project.iconStyle)

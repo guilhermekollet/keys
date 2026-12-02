@@ -172,6 +172,9 @@ struct CredentialEditor: View {
         .onChange(of: credential.password) {
             credential.updatedAt = Date()
             credential.passwordChangedAt = credential.updatedAt
+            // A new password hasn't been checked yet.
+            credential.breachCount = nil
+            credential.breachCheckedAt = nil
         }
         .onChange(of: credential.recoveryCodes) { credential.updatedAt = Date() }
         .onAppear {
@@ -208,7 +211,15 @@ struct CredentialEditor: View {
                 .padding(.horizontal, 12)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            if !concerns.isEmpty {
+            if case .breached(let times)? = concerns.first {
+                // The one firm note: a password seen in breaches is tried first by attackers.
+                Label(localized("Esta senha apareceu em \(times) vazamentos públicos. Troque assim que puder."), systemImage: "exclamationmark.shield")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.color(.amber))
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.color(.amber).opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else if !concerns.isEmpty {
                 // A suggestion, not a warning: quiet, and gone once the password changes.
                 Label(concerns.map(\.label).joined(separator: " · ") + ". " + localized("Vale trocar quando puder."), systemImage: "shield.lefthalf.filled")
                     .font(.system(size: 11.5))
@@ -336,6 +347,8 @@ struct CredentialEditor: View {
             DispatchQueue.main.async {
                 credential.updatedAt = before.updatedAt
                 credential.passwordChangedAt = before.passwordChangedAt
+                credential.breachCount = before.breachCount
+                credential.breachCheckedAt = before.breachCheckedAt
             }
         }
         finishEditing()
