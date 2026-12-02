@@ -1,0 +1,83 @@
+/**
+ * The schema, one entry per migration (never edited once shipped: add the next one). The server
+ * holds what devices seal (versions, device lists, envelopes, deliveries) as the JSON they sent,
+ * with the few header fields it checks the chain with pulled out beside it.
+ */
+export const migrations: string[][] = [
+  [
+    `CREATE TABLE accounts (
+      id uuid PRIMARY KEY,
+      email text NOT NULL UNIQUE,
+      server_salt bytea NOT NULL,
+      iterations integer NOT NULL,
+      login_salt bytea NOT NULL,
+      login_hash bytea NOT NULL,
+      totp_secret bytea NOT NULL,
+      totp_last_step bigint NOT NULL DEFAULT 0,
+      failed_logins integer NOT NULL DEFAULT 0,
+      locked_until timestamptz,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE TABLE signups (
+      account_id uuid PRIMARY KEY,
+      email text NOT NULL,
+      server_salt bytea NOT NULL,
+      totp_secret bytea NOT NULL,
+      expires_at timestamptz NOT NULL
+    )`,
+    `CREATE TABLE sessions (
+      id uuid PRIMARY KEY,
+      account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      token_hash bytea NOT NULL UNIQUE,
+      device_id uuid NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      last_seen_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL
+    )`,
+    `CREATE INDEX sessions_account ON sessions (account_id)`,
+    `CREATE TABLE envelopes (
+      account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      position integer NOT NULL,
+      method text NOT NULL,
+      key_epoch bigint NOT NULL,
+      body text NOT NULL,
+      PRIMARY KEY (account_id, position)
+    )`,
+    `CREATE TABLE vault_versions (
+      account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      version bigint NOT NULL,
+      hash bytea NOT NULL,
+      key_epoch bigint NOT NULL,
+      body text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (account_id, version)
+    )`,
+    `CREATE TABLE device_lists (
+      account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      version bigint NOT NULL,
+      hash bytea NOT NULL,
+      key_epoch bigint NOT NULL,
+      body text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (account_id, version)
+    )`,
+    `CREATE TABLE deliveries (
+      id uuid PRIMARY KEY,
+      account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      recipient_id uuid NOT NULL,
+      body text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    )`,
+    `CREATE INDEX deliveries_recipient ON deliveries (account_id, recipient_id)`,
+    `CREATE TABLE pairing_channels (
+      id uuid PRIMARY KEY,
+      account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      token_hash bytea NOT NULL,
+      commitment text,
+      challenge text,
+      request text,
+      delivery text,
+      expires_at timestamptz NOT NULL
+    )`,
+  ],
+];
