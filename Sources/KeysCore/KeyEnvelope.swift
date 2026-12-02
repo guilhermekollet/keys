@@ -166,7 +166,8 @@ public enum MasterPassword {
     /// tabs and line breaks trimmed from both ends, Unicode NFC, then lower case. (The web app
     /// follows these steps exactly; test vectors keep the two in line.)
     public static func normalizedIdentity(_ identity: String) -> String {
-        let trimmable: Set<Character> = [" ", "\t", "\n", "\r"]
+        // "\r\n" is one Character in Swift: listed too, so it is trimmed as JavaScript trims it.
+        let trimmable: Set<Character> = [" ", "\t", "\n", "\r", "\r\n"]
         var text = Substring(identity)
         while let first = text.first, trimmable.contains(first) { text = text.dropFirst() }
         while let last = text.last, trimmable.contains(last) { text = text.dropLast() }

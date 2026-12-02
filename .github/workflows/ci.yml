@@ -18,3 +18,21 @@ jobs:
         run: swift build -c release
       - name: Test
         run: swift test
+
+  api:
+    name: Cloud API (typecheck and test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloud/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install
+        run: npm install -g pnpm@12.21.0 && pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Test
+        run: pnpm test
