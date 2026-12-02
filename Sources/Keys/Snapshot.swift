@@ -107,6 +107,22 @@ enum Snapshot {
             }
         }
         await draw(styles.padding(20).background(Theme.ink), size: nil, to: folder, name: "icon-styles")
+        // The password review, open, on made-up accesses.
+        do {
+            var shop = Project(name: "Loja Aurora")
+            var leaked = Credential(kind: .website, title: "Coolify", password: "sample-password-1")
+            leaked.breachCount = 12
+            leaked.passwordChangedAt = Date()
+            var a = Credential(kind: .database, title: "Postgres de produção", password: "Same-pass-2024!x")
+            a.passwordChangedAt = Date()
+            var b = Credential(kind: .website, title: "Supabase", password: "Same-pass-2024!x")
+            b.passwordChangedAt = Date()
+            var weak = Credential(kind: .email, title: "Webmail", password: "123456")
+            weak.passwordChangedAt = Date()
+            shop.credentials = [leaked, a, b, weak]
+            let findings = PasswordReview.review([shop], breaches: true)
+            await draw(PasswordReviewCard(findings: findings).environmentObject(vault).padding(20).frame(width: 760).background(Theme.ink), size: nil, to: folder, name: "password-review")
+        }
         await draw(GeneratorPopover(generator: .constant(PasswordGenerator())) { _ in }, size: nil, to: folder, name: "generator")
         await draw(ExportBackupSheet().environmentObject(vault), size: nil, to: folder, name: "backup-export")
         let sampleBackup = BackupFile(url: URL(fileURLWithPath: "/Users/you/\(VaultBackup.suggestedFileName())"))

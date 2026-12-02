@@ -439,17 +439,27 @@
 "%lld fracas" = "%lld débiles";
 "1 repetida" = "1 repetida";
 "%lld repetidas" = "%lld repetidas";
-"1 com mais de 2 anos" = "1 con más de 2 años";
-"%lld com mais de 2 anos" = "%lld con más de 2 años";
-"Vale trocar estas senhas quando puder." = "Conviene cambiar estas contraseñas cuando puedas.";
 "Vale trocar quando puder." = "Conviene cambiarla cuando puedas.";
-"Sugestões para trocar senhas. Nada aqui é obrigatório." = "Sugerencias para cambiar contraseñas. Nada aquí es obligatorio.";
 
 /* Breached passwords */
 "Verificar se as senhas apareceram em vazamentos" = "Comprobar si las contraseñas aparecieron en filtraciones";
 "Consulta o Have I Been Pwned enviando só os 5 primeiros caracteres do hash de cada senha. A senha nunca sai do Mac." = "Consulta Have I Been Pwned enviando solo los 5 primeros caracteres del hash de cada contraseña. La contraseña nunca sale del Mac.";
 "Apareceu em %lld vazamentos" = "Apareció en %lld filtraciones";
 "Esta senha apareceu em %lld vazamentos públicos. Troque assim que puder." = "Esta contraseña apareció en %lld filtraciones públicas. Cámbiala en cuanto puedas.";
-"1 senha apareceu em vazamentos" = "1 contraseña apareció en filtraciones";
-"%lld senhas apareceram em vazamentos" = "%lld contraseñas aparecieron en filtraciones";
-"Ver se um e-mail seu vazou, no Have I Been Pwned" = "Ver si un correo tuyo se filtró, en Have I Been Pwned";
+
+/* Password review, in place */
+"1 vazada" = "1 filtrada";
+"%lld vazadas" = "%lld filtradas";
+"1 antiga" = "1 antigua";
+"%lld antigas" = "%lld antiguas";
+"Igual a %@" = "Igual a %@";
+"Igual a %@ e mais %lld" = "Igual a %@ y %lld más";
+"Trocar senha" = "Cambiar contraseña";
+"Abrir o acesso" = "Abrir el acceso";
+"Ver todas (%lld)" = "Ver todas (%lld)";
+"Ver menos" = "Ver menos";
+"Ver se um e-mail seu vazou" = "Ver si un correo tuyo se filtró";
+"Sugestões, nada obrigatório." = "Sugerencias, nada obligatorio.";
+"Nenhuma senha a trocar." = "Ninguna contraseña que cambiar.";
+"Recolher" = "Contraer";
+"Ver as senhas que vale trocar" = "Ver las contraseñas que conviene cambiar";

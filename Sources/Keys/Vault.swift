@@ -583,10 +583,15 @@ final class Vault: ObservableObject {
     /// An access the project page should open in its panel as soon as it shows (see ProjectView).
     @Published var credentialToOpen: Credential.ID?
 
-    /// Shows the project `projectID` with the access `id` open in its panel.
-    func open(_ id: Credential.ID, in projectID: Project.ID) {
+    /// Whether `credentialToOpen` opens on its fields, to change its password.
+    @Published var openForEditing = false
+
+    /// Shows the project `projectID` with the access `id` open in its panel, on its fields when
+    /// `editing`.
+    func open(_ id: Credential.ID, in projectID: Project.ID, editing: Bool = false) {
         section = .all
         selection = projectID
+        openForEditing = editing
         credentialToOpen = id
     }
 
