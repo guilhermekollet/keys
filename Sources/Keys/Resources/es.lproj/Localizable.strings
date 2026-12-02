@@ -406,3 +406,7 @@
 "Salvo" = "Guardado";
 "Não salvo" = "No guardado";
 "O cofre não pôde ser salvo." = "No se pudo guardar la bóveda.";
+
+/* Duplicating accesses */
+"Duplicar em" = "Duplicar en";
+"Duplicado em %@" = "Duplicado en %@";

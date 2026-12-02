@@ -10,6 +10,8 @@ struct CredentialsSection: View {
     /// The projects an access here can move to.
     let destinations: () -> [CredentialDestination]
     let move: (Credential.ID, Project.ID) -> Void
+    /// Puts a copy of the access in another project; the original stays.
+    var duplicate: (Credential.ID, Project.ID) -> Void = { _, _ in }
     let delete: (Credential.ID) -> Void
 
     var body: some View {
@@ -22,6 +24,10 @@ struct CredentialsSection: View {
                             Button(localized("Abrir")) { open(credential.id) }
                             Menu(localized("Mover para")) {
                                 CredentialDestinations(destinations: destinations) { move(credential.id, $0) }
+                            }
+                            .disabled(credential.isEmpty)
+                            Menu(localized("Duplicar em")) {
+                                CredentialDestinations(destinations: destinations) { duplicate(credential.id, $0) }
                             }
                             .disabled(credential.isEmpty)
                             Divider()
@@ -119,6 +125,7 @@ struct CredentialEditor: View {
     let close: () -> Void
     let destinations: () -> [CredentialDestination]
     let move: (Project.ID) -> Void
+    var duplicate: (Project.ID) -> Void = { _ in }
     let delete: () -> Void
     @State private var revealed = false
     @State private var generator = PasswordGenerator()
@@ -259,7 +266,11 @@ struct CredentialEditor: View {
             Menu(localized("Mover para")) {
                 CredentialDestinations(destinations: destinations, move: move)
             }
-            // An access with nothing in it isn't kept, so there's nothing to move.
+            // An access with nothing in it isn't kept, so there's nothing to move or copy.
+            .disabled(credential.isEmpty)
+            Menu(localized("Duplicar em")) {
+                CredentialDestinations(destinations: destinations, move: duplicate)
+            }
             .disabled(credential.isEmpty)
             Divider()
             Button(localized("Apagar acesso…"), role: .destructive, action: delete)

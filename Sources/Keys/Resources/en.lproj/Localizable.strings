@@ -406,3 +406,7 @@
 "Salvo" = "Saved";
 "Não salvo" = "Not saved";
 "O cofre não pôde ser salvo." = "The vault couldn't be saved.";
+
+/* Duplicating accesses */
+"Duplicar em" = "Duplicate in";
+"Duplicado em %@" = "Duplicated in %@";
