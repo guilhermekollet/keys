@@ -210,6 +210,7 @@ public struct DeviceSigner: Sendable {
     public enum Purpose: String, Sendable {
         case blob = "keys-cloud/sign/blob/1"
         case deviceList = "keys-cloud/sign/device-list/1"
+        case keyDelivery = "keys-cloud/sign/key-delivery/1"
     }
 
     public let deviceID: UUID
