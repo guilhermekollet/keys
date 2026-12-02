@@ -32,6 +32,11 @@ public enum KeysCore {
         case forked
         /// Later than the next version: the versions in between have to be read first.
         case missingVersions
+        /// A device list that drops a device without moving to a newer key epoch: the device
+        /// dropped would still hold the key.
+        case rotationRequired
+        /// A pairing step taken twice, or after the pairing failed: start again with a new request.
+        case pairingEnded
     }
 }
 
@@ -207,6 +212,7 @@ public struct DeviceSigner: Sendable {
     public enum Purpose: String, Sendable {
         case blob = "keys-cloud/sign/blob/1"
         case deviceList = "keys-cloud/sign/device-list/1"
+        case keyDelivery = "keys-cloud/sign/key-delivery/1"
     }
 
     public let deviceID: UUID
