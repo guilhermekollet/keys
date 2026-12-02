@@ -145,6 +145,24 @@ struct Credential: Codable, Identifiable, Hashable {
 
     /// The icon shown for this access.
     var displaySymbol: String { symbol ?? kind.symbol }
+
+    /// A line the access's panel shows when read: what it holds there, and whether that is secret.
+    enum Field: String, CaseIterable {
+        case username, password, url
+    }
+
+    /// The lines worth showing when reading, in order: those with something in them.
+    var readFields: [Field] {
+        Field.allCases.filter { value(of: $0).isEmpty == false }
+    }
+
+    func value(of field: Field) -> String {
+        switch field {
+        case .username: username
+        case .password: password
+        case .url: url
+        }
+    }
 }
 
 extension EnvironmentSet {

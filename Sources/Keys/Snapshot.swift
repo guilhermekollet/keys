@@ -78,6 +78,7 @@ enum Snapshot {
         await draw(MenuBarPanel().environmentObject(Vault(previewing: .locked)), size: nil, to: folder, name: "panel-locked")
         if let credential = vault.projects.first?.credentials.last {
             await draw(CredentialEditor(credential: .constant(credential), close: {}, destinations: { [] }, move: { _ in }) {}.frame(width: 360, height: 600).background(Theme.panel), size: nil, to: folder, name: "credential-editor")
+            await draw(CredentialEditor(credential: .constant(credential), close: {}, destinations: { [] }, move: { _ in }, startsEditing: true) {}.frame(width: 360, height: 760).background(Theme.panel), size: nil, to: folder, name: "credential-editor-editing")
         }
         // An access with recovery codes (made up), two of them used.
         if var credential = vault.projects.first?.credentials.last {

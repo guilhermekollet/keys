@@ -313,8 +313,6 @@
 /* An access's panel */
 "Detalhes" = "Detalles";
 "Mais" = "Más";
-"Copiar usuário" = "Copiar usuario";
-"Copiar senha" = "Copiar contraseña";
 "Copiado" = "Copiado";
 "Mais opções do projeto" = "Más opciones del proyecto";
 "Em %@" = "En %@";
@@ -421,3 +419,12 @@
 "num endereço" = "en una dirección";
 "no contexto" = "en el contexto";
 "na pasta" = "en la carpeta";
+/* An access's panel, read and edited */
+"Editado %@" = "Editado %@";
+"Editar" = "Editar";
+"Editar (⌘E)" = "Editar (⌘E)";
+"Concluir" = "Listo";
+"Site" = "Sitio";
+"Clique para copiar" = "Haz clic para copiar";
+"Mostrar a senha ao passar o ponteiro" = "Mostrar la contraseña bajo el puntero";
+"Desligue se você compartilha a tela: a senha passa a aparecer só pelo olho." = "Desactívalo si compartes la pantalla: la contraseña solo se verá con el ojo.";

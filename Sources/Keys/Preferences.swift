@@ -9,6 +9,8 @@ enum Preferences {
     /// When the last backup was exported, to remind the person how old it is.
     static let lastBackupKey = "lastBackupAt"
     static let appearanceKey = "appearance"
+    /// Whether an access's password shows while the pointer is over it (on by default, as in Passwords).
+    static let revealOnHoverKey = "revealPasswordOnHover"
 
     /// When the last backup was exported, or nil if none was. It is written as seconds since 2001
     /// (what `@AppStorage` reads as a number); builds before kept a date there, which still counts.
