@@ -437,17 +437,22 @@ struct CredentialEditor: View {
     }
 }
 
-/// A line of an access being read: its name, its value (the password masked, shown while the
-/// pointer is over it if Settings allow), and a click anywhere on it copies the value. The address
-/// also has a button to open it.
+/// A line of an access being read: its name and its value (the password masked, shown while the
+/// pointer is over it if Settings allow). A click anywhere on it copies the value: the line gives a
+/// little as it's pressed, the value turns into "Copied" for a moment, and the trackpad taps. The
+/// address also has a button to open it.
 struct CopyRow: View {
     let field: Credential.Field
     let value: String
     var webURL: URL?
     @AppStorage(Preferences.revealOnHoverKey) private var revealOnHover = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
+    @State private var pressed = false
     @State private var revealed = false
     @State private var copied = false
+    /// Counts copies, so each one taps the trackpad.
+    @State private var copies = 0
 
     private var secret: Bool { field == .password }
 
@@ -461,27 +466,52 @@ struct CopyRow: View {
 
     private var showsValue: Bool { !secret || revealed || (revealOnHover && hovering) }
 
+    /// What the line shows on the right: the value, the mask, or that it was copied.
+    private var shown: String {
+        if copied { return localized("Copiado") }
+        if !showsValue { return String(repeating: "•", count: 12) }
+        return field == .url ? webURL?.host() ?? value : value
+    }
+
+    private var swap: AnyTransition {
+        reduceMotion ? .opacity : AnyTransition(BlurReplaceTransition(configuration: .downUp))
+    }
+
     var body: some View {
         HStack(spacing: 8) {
-            Text(label)
-                .font(.system(size: 11.5))
-                .foregroundStyle(Theme.muted)
-                .frame(width: 66, alignment: .leading)
-            Text(showsValue ? (field == .url ? webURL?.host() ?? value : value) : String(repeating: "•", count: 12))
-                .font(.system(size: 12.5, design: secret ? .monospaced : .default))
-                .foregroundStyle(Theme.paper.opacity(showsValue ? 0.95 : 0.6))
-                .contentTransition(.opacity)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            HStack(spacing: 8) {
+                Text(label)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.paper.opacity(hovering ? 0.75 : 0.6))
+                    .frame(width: 66, alignment: .leading)
+                ZStack(alignment: .trailing) {
+                    HStack(spacing: 5) {
+                        if copied {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10.5, weight: .bold))
+                        }
+                        Text(shown)
+                            .font(.system(size: 12.5, weight: copied ? .medium : .regular, design: secret && !copied ? .monospaced : .default))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .foregroundStyle(copied ? Theme.paper : Theme.paper.opacity(showsValue ? 0.95 : 0.55))
+                    .id(shown)
+                    .transition(swap)
+                }
                 .frame(maxWidth: .infinity, alignment: .trailing)
-            if hovering || copied {
-                Label(copied ? localized("Copiado") : localized("Copiar"), systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(Theme.muted)
-                    .labelStyle(.titleAndIcon)
-                    .fixedSize()
-                    .transition(.opacity)
             }
+            .contentShape(Rectangle())
+            .scaleEffect(pressed && !reduceMotion ? 0.985 : 1, anchor: .center)
+            // Pressed and released here: a copy, unless the pointer left the line on the way.
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in if !pressed { pressed = true } }
+                    .onEnded { end in
+                        pressed = false
+                        if abs(end.translation.width) < 12, abs(end.translation.height) < 12 { copy() }
+                    }
+            )
             if secret && !revealOnHover {
                 IconButton(symbol: revealed ? "eye.slash" : "eye", help: revealed ? localized("Ocultar") : localized("Mostrar")) {
                     withAnimation(.easeOut(duration: 0.15)) { revealed.toggle() }
@@ -495,12 +525,17 @@ struct CopyRow: View {
         }
         .frame(minHeight: 38)
         .padding(.horizontal, 8)
-        .background(Theme.paper.opacity(hovering ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .background(
+            Theme.paper.opacity(copied ? 0.1 : pressed ? 0.08 : hovering ? 0.045 : 0),
+            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+        )
         .padding(.horizontal, -8)
-        .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
-        .onTapGesture(perform: copy)
+        .pointerStyle(.link)
+        .animation(.easeOut(duration: 0.14), value: hovering)
+        .animation(.spring(response: 0.22, dampingFraction: 0.7), value: pressed)
+        .animation(.easeOut(duration: 0.2), value: shown)
+        .sensoryFeedback(.alignment, trigger: copies)
         .help(localized("Clique para copiar"))
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
@@ -510,10 +545,11 @@ struct CopyRow: View {
 
     private func copy() {
         Clipboard.copy(value, secret: secret)
-        withAnimation(.easeOut(duration: 0.12)) { copied = true }
+        copies += 1
+        copied = true
         Task {
             try? await Task.sleep(for: .seconds(1.2))
-            withAnimation(.easeOut(duration: 0.2)) { copied = false }
+            copied = false
         }
     }
 }
