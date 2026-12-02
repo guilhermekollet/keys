@@ -32,6 +32,8 @@ struct DeviceListTests {
     @Test func theEpochMovesOneStepUpAtATime() {
         #expect(deviceList(.epochJumps) == "unknownFormat")
         #expect(deviceList(.epochGoesDown) == "rolledBack")
+        // A rotation keeps every earlier key, so the newest list holds them all.
+        #expect(deviceList(.rotationDropsRetiredKeys) == "unknownFormat")
     }
 
     @Test func aChangedOrForeignListIsRefused() {
@@ -44,11 +46,20 @@ struct DeviceListTests {
         #expect(deviceList(.sharedSigningKey) == "unknownFormat")
         #expect(deviceList(.invalidKey) == "unknownFormat")
         #expect(deviceList(.longName) == "unknownFormat")
+        #expect(deviceList(.heavyName) == "unknownFormat")
     }
 
     @Test func aDeviceWithTheNewestKeyWalksTheWholeChain() {
         #expect(deviceList(.walkAcrossRotation) == "1 devices, v3")
-        #expect(deviceList(.walkWithoutRetiredKeys) == "rolledBack")
+    }
+
+    @Test func aRemovedDeviceCannotStopAnotherAtAListOfItsOwn() {
+        // Its own chain, under the key it kept: never under the key the reader holds.
+        #expect(deviceList(.forgedChainByRemovedDevice) == "rolledBack")
+        // Put in front of the real list, it doesn't chain to it.
+        #expect(deviceList(.forgedChainBeforeTheRealOne) == "forked")
+        // A device that already holds the new key isn't held back at an older list.
+        #expect(deviceList(.staleDeviceHeldBack) == "rolledBack")
     }
 
     @Test func aPairedDeviceStartsFromTheListItsPairingNames() {
@@ -85,13 +96,22 @@ struct PairingTests {
         #expect(pairing(.otherEphemeral) == "untrustedSignature")
         #expect(pairing(.otherAccount) == "untrustedSignature")
         #expect(pairing(.tampered) == "untrustedSignature")
-        #expect(pairing(.wrongRecipientKey) == "untrustedSignature")
-        #expect(pairing(.epochMismatch) == "cannotOpen")
-        #expect(pairing(.noSecretKey) == "unknownFormat")
+        // The Mac sends keys only for a list that holds the new device.
+        #expect(pairing(.listWithoutTheNewDevice) == "unknownFormat")
+    }
+
+    @Test func eachSideTakesEachStepOnce() {
+        // A relay that learned the nonce can't come back with a challenge ground to match.
+        #expect(pairing(.challengedAgain) == "pairingEnded")
+        #expect(pairing(.revealedTwice) == "pairingEnded")
+        #expect(pairing(.wrongRevealEndsIt) == "pairingEnded")
+        #expect(pairing(.finishedTwice) == "pairingEnded")
     }
 
     @Test func aRotatedKeyReachesOnlyTheDevicesThatStay() {
-        #expect(rotationDelivery() == "2 devices, v2")
-        #expect(rotationDelivery(asRemoved: true) == "cannotOpen")
+        #expect(rotation(.stays) == "epoch 2, 2 devices, v2")
+        #expect(rotation(.removedReadsIt) == "cannotOpen")
+        #expect(rotation(.replayed) == "rolledBack")
+        #expect(rotation(.listSwapped) == "forked")
     }
 }

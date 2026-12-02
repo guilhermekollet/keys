@@ -35,6 +35,8 @@ public enum KeysCore {
         /// A device list that drops a device without moving to a newer key epoch: the device
         /// dropped would still hold the key.
         case rotationRequired
+        /// A pairing step taken twice, or after the pairing failed: start again with a new request.
+        case pairingEnded
     }
 }
 
