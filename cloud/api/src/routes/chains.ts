@@ -60,12 +60,19 @@ export async function chainRoutes(app: FastifyInstance, ctx: Context): Promise<v
       const session = requireSession(request);
       const query = parse(z.object({ after: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(50).default(20) }), request.query);
       const head = await headOf(ctx.db, chain.table, session.accountID);
+      // Asking for what follows N says this device holds N (never past the head): older vault
+      // versions every device has gone past can go.
+      if (chain.table === "vault_versions") {
+        await ctx.db.query("UPDATE devices SET vault_seen = GREATEST(vault_seen, $3) WHERE account_id = $1 AND device_id = $2", [
+          session.accountID, session.deviceID, Math.min(query.after, head.version),
+        ]);
+      }
       // Versions in order, until the next would pass the read's size (the first always fits).
       const rows = await ctx.db.query<{ body: string }>(
         `SELECT body FROM (
-           SELECT version, body, sum(size) OVER (ORDER BY version) - size AS before
+           SELECT version, body, size, sum(size) OVER (ORDER BY version) - size AS before
            FROM ${chain.table} WHERE account_id = $1 AND version > $2 ORDER BY version LIMIT $3
-         ) page WHERE before = 0 OR before + 0 < $4 ORDER BY version`,
+         ) page WHERE before = 0 OR before + size <= $4 ORDER BY version`,
         [session.accountID, query.after, query.limit, readBytes],
       );
       return { head, [`${chain.field}s`]: rows.map((row) => JSON.parse(row.body)) };
@@ -88,14 +95,33 @@ export async function chainRoutes(app: FastifyInstance, ctx: Context): Promise<v
         const follows = item.version === head.version + 1 && sameBytes(canonicalBase64(item.previousHash)!, Buffer.from(head.hash, "base64"))
           && item.keyEpoch >= head.epoch && item.keyEpoch <= chain.maximumEpoch(head.epoch, listEpoch);
         if (!follows) throw new Refusal(409, "notNext", { head });
+        // (The head goes too once this one replaces it; refused, the transaction puts it all back.)
+        if (chain.table === "vault_versions") await pruneVault(db, session.accountID, item.version);
         await checkQuota(db, ctx, session.accountID, text.length);
         await db.query(`INSERT INTO ${chain.table} (account_id, version, hash, key_epoch, size, body) VALUES ($1, $2, $3, $4, $5, $6)`, [
           session.accountID, item.version, hash, item.keyEpoch, text.length, text,
         ]);
+        // The device that wrote it holds it.
+        if (chain.table === "vault_versions") {
+          await db.query("UPDATE devices SET vault_seen = $3 WHERE account_id = $1 AND device_id = $2", [session.accountID, session.deviceID, item.version]);
+        }
         return { head: { version: item.version, hash: hash.toString("base64"), epoch: item.keyEpoch } };
       });
     });
   }
+}
+
+/**
+ * Drops the vault versions no device needs any more: those every registered device has gone past
+ * (a device walks only what follows the version it holds), never the head. A device that never
+ * comes back holds them until it is removed.
+ */
+export async function pruneVault(db: Db, accountID: string, headVersion: number): Promise<void> {
+  await db.query(
+    `DELETE FROM vault_versions WHERE account_id = $1 AND version < $2
+       AND version <= (SELECT COALESCE(min(vault_seen), 0) FROM devices WHERE account_id = $1)`,
+    [accountID, headVersion],
+  );
 }
 
 export async function headOf(db: Db, table: "vault_versions" | "device_lists", accountID: string): Promise<{ version: number; hash: string; epoch: number }> {

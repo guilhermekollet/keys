@@ -159,6 +159,26 @@ describe("sessions and devices", () => {
     expect((await h.db.query("SELECT 1 FROM devices WHERE device_id = $1", [phone.id]))).toHaveLength(0);
   });
 
+  it("removes a device and replaces the envelopes with one confirmation, or neither", async () => {
+    const account = await signUp(h);
+    const phone = new TestDevice();
+    advance(h, 30);
+    await logIn(h, account, phone);
+    // The list without the phone, under the rotated key, comes first.
+    const head = (await h.app.inject({ method: "GET", url: "/v1/devices", headers: account.auth })).json().head;
+    const next = deviceList(account.accountID, account.device, 2, head.hash, 2);
+    expect((await h.app.inject({ method: "POST", url: "/v1/devices", headers: account.auth, payload: { list: next.list } })).statusCode).toBe(200);
+    // Envelopes at the old epoch: refused, and the phone stays.
+    const stale = await post(`/v1/devices/${phone.id}/remove`, { ...confirmation(h, account), envelopes: envelopes(account.accountID, account.serverSalt, 1) }, account.auth);
+    expect(stale.json().error).toBe("badEnvelopes");
+    expect(await h.db.query("SELECT 1 FROM devices WHERE device_id = $1", [phone.id])).toHaveLength(1);
+    const removed = await post(`/v1/devices/${phone.id}/remove`, { ...confirmation(h, account), envelopes: envelopes(account.accountID, account.serverSalt, 2) }, account.auth);
+    expect(removed.statusCode).toBe(200);
+    expect(await h.db.query("SELECT 1 FROM devices WHERE device_id = $1", [phone.id])).toHaveLength(0);
+    const stored = (await h.app.inject({ method: "GET", url: "/v1/envelopes", headers: account.auth })).json().envelopes;
+    expect(stored.map((envelope: { keyEpoch: number }) => envelope.keyEpoch)).toEqual([2, 2]);
+  });
+
   it("ends on logout and on expiry", async () => {
     const account = await signUp(h);
     expect((await post("/v1/logout", {}, account.auth)).statusCode).toBe(200);

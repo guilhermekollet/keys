@@ -31,6 +31,8 @@ export const migrations: string[][] = [
       account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       device_id uuid NOT NULL,
       signing_key bytea NOT NULL,
+      -- The newest vault version this device says it holds: older ones no device still needs go.
+      vault_seen bigint NOT NULL DEFAULT 0,
       added_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY (account_id, device_id),
       UNIQUE (account_id, signing_key)

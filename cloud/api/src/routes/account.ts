@@ -116,7 +116,17 @@ export async function accountRoutes(app: FastifyInstance, ctx: Context): Promise
         [accountID, device.deviceID, device.signingKey],
       );
       if (known && !(known.device_id === device.deviceID && sameBytes(bytes(known.signing_key), device.signingKey))) throw new Refusal(409, "deviceKeyChanged");
-      if (!known) await db.query("INSERT INTO devices (account_id, device_id, signing_key) VALUES ($1, $2, $3)", [accountID, device.deviceID, device.signingKey]);
+      if (!known) {
+        // A new device reads the head first (trusted on first sight), so it needs nothing older.
+        const added = await db.query(
+          `INSERT INTO devices (account_id, device_id, signing_key, vault_seen)
+           VALUES ($1, $2, $3, GREATEST(COALESCE((SELECT max(version) FROM vault_versions WHERE account_id = $1), 0) - 1, 0))
+           ON CONFLICT DO NOTHING RETURNING device_id`,
+          [accountID, device.deviceID, device.signingKey],
+        );
+        // Two sign-ins of the same new device at once, or one key under two ids.
+        if (added.length === 0) throw new Refusal(409, "deviceKeyChanged");
+      }
       return startSession(db, ctx, accountID!, device.deviceID);
     });
   });
@@ -160,9 +170,13 @@ export async function accountRoutes(app: FastifyInstance, ctx: Context): Promise
   app.post("/devices/:id/remove", authLimit, async (request) => {
     const session = requireSession(request);
     const { id } = parse(z.object({ id: uuid }), request.params);
-    await secondFactor(ctx, session.accountID, parse(confirmation, request.body));
-    const removed = await ctx.db.query("DELETE FROM devices WHERE account_id = $1 AND device_id = $2 RETURNING device_id", [session.accountID, id]);
-    if (removed.length === 0) throw new Refusal(404, "notFound");
+    const body = parse(confirmation.extend({ envelopes: envelopes.optional() }), request.body);
+    await secondFactor(ctx, session.accountID, body);
+    await ctx.db.transaction(async (db) => {
+      const removed = await db.query("DELETE FROM devices WHERE account_id = $1 AND device_id = $2 RETURNING device_id", [session.accountID, id]);
+      if (removed.length === 0) throw new Refusal(404, "notFound");
+      if (body.envelopes) await replaceEnvelopes(db, session.accountID, body.envelopes);
+    });
     return { ok: true };
   });
 
@@ -181,18 +195,21 @@ export async function accountRoutes(app: FastifyInstance, ctx: Context): Promise
     const session = requireSession(request);
     const body = parse(confirmation.extend({ envelopes }), request.body);
     await secondFactor(ctx, session.accountID, body);
-    await ctx.db.transaction(async (db) => {
-      const [account] = await db.query<{ server_salt: unknown; list_epoch: string | null }>(
-        "SELECT a.server_salt, (SELECT key_epoch FROM device_lists d WHERE d.account_id = a.id ORDER BY version DESC LIMIT 1)::text AS list_epoch FROM accounts a WHERE a.id = $1 FOR UPDATE",
-        [session.accountID],
-      );
-      if (!account) throw new Refusal(404, "notFound");
-      checkEnvelopes(body.envelopes, session.accountID, bytes(account.server_salt), Number(account.list_epoch ?? 1));
-      await db.query("DELETE FROM envelopes WHERE account_id = $1", [session.accountID]);
-      await storeEnvelopes(db, session.accountID, body.envelopes);
-    });
+    await ctx.db.transaction((db) => replaceEnvelopes(db, session.accountID, body.envelopes));
     return { ok: true };
   });
+}
+
+/** All the envelopes at once, at exactly the device list's epoch (inside a transaction). */
+async function replaceEnvelopes(db: Db, accountID: string, list: Envelope[]): Promise<void> {
+  const [account] = await db.query<{ server_salt: unknown; list_epoch: string | null }>(
+    "SELECT a.server_salt, (SELECT key_epoch FROM device_lists d WHERE d.account_id = a.id ORDER BY version DESC LIMIT 1)::text AS list_epoch FROM accounts a WHERE a.id = $1 FOR UPDATE",
+    [accountID],
+  );
+  if (!account) throw new Refusal(404, "notFound");
+  checkEnvelopes(list, accountID, bytes(account.server_salt), Number(account.list_epoch ?? 1));
+  await db.query("DELETE FROM envelopes WHERE account_id = $1", [accountID]);
+  await storeEnvelopes(db, accountID, list);
 }
 
 /**
@@ -203,9 +220,11 @@ export async function accountRoutes(app: FastifyInstance, ctx: Context): Promise
  * at once gets no more tries than one after another.
  */
 async function secondFactor(ctx: Context, accountID: string | null, body: { loginSecret: string; totpCode: string }, email = ""): Promise<void> {
-  const [account] = accountID
-    ? await ctx.db.query<{ login_salt: unknown; login_hash: unknown; totp_secret: unknown }>("SELECT login_salt, login_hash, totp_secret FROM accounts WHERE id = $1", [accountID])
-    : [];
+  // The same query either way, so a known email takes no longer to refuse than an unknown one.
+  const [account] = await ctx.db.query<{ login_salt: unknown; login_hash: unknown; totp_secret: unknown }>(
+    "SELECT login_salt, login_hash, totp_secret FROM accounts WHERE id = $1",
+    [accountID ?? "00000000-0000-0000-0000-000000000000"],
+  );
   const hash = await hashLoginSecret(canonicalBase64(body.loginSecret)!, account ? bytes(account.login_salt) : sha256(`unknown|${email}`).subarray(0, 16), ctx.config.loginHashCost);
   if (!account || !accountID || !sameBytes(hash, bytes(account.login_hash))) throw new Refusal(401, "loginFailed");
 
