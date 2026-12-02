@@ -207,7 +207,7 @@ func pairing(_ pairingCase: PairingCase) -> String {
         let key = VaultKey(), secret = AccountSecretKey()
         let s1 = try DeviceList.write(DeviceListContents(devices: [mac.record()], checkpoint: nil), with: key, accountID: account, after: nil, signer: mac.signer).open(with: key, accountID: account, after: nil)
 
-        let newDevice = try NewDeviceSession(request: phone.request(), agreementKey: phone.agreement)
+        let newDevice = NewDeviceSession(deviceID: phone.id, name: "iPhone", signingKey: phone.signing.publicKey, agreementKey: phone.agreement)
         let trusted = try TrustedDeviceSession(commitment: newDevice.commitment, sender: mac.signer, accountID: account)
         let (revealed, phoneCode) = try newDevice.answer(trusted.challenge)
         if pairingCase == .challengedAgain {
@@ -223,6 +223,7 @@ func pairing(_ pairingCase: PairingCase) -> String {
 
         let devices = pairingCase == .listWithoutTheNewDevice ? [mac.record()] : [mac.record(), try trusted.record()]
         let v2 = try DeviceList.write(DeviceListContents(devices: devices, checkpoint: nil), with: key, accountID: account, after: s1, signer: mac.signer)
+        let s2 = try v2.open(with: key, accountID: account, after: s1)
         var delivery: KeyDelivery
         switch pairingCase {
         case .otherSender:
@@ -230,7 +231,7 @@ func pairing(_ pairingCase: PairingCase) -> String {
         case .otherEphemeral:
             delivery = try KeyDelivery.seal(.init(secretKey: secret, vaultKey: key), to: phone.id, agreementKey: revealed.agreementKey, accountID: account, list: v2.head, from: mac.signer)
         default:
-            delivery = try trusted.deliver(secretKey: secret, vaultKey: key, list: v2)
+            delivery = try trusted.deliver(secretKey: secret, vaultKey: key, list: s2)
         }
         if pairingCase == .otherAccount { delivery.accountID = otherAccount }
         if pairingCase == .tampered { delivery.sealed[delivery.sealed.count - 1] ^= 1 }
@@ -242,33 +243,48 @@ func pairing(_ pairingCase: PairingCase) -> String {
     }
 }
 
-enum RotationCase { case stays, removedReadsIt, replayed, listSwapped }
+enum RotationCase { case stays, removedReadsIt, replayed, listSwapped, byANewerDevice, wrongRetiredKey, recipientKeysChanged }
 
 /// The Mac removes the phone and rotates the vault key, delivering the new one to the iPad, which
 /// stays and is at v1. What the iPad (or the phone, trying the iPad's delivery) ends up with.
+/// With `byANewerDevice`, a Mac added at v2 (which the iPad hasn't seen) does the rotation at v3.
 func rotation(_ rotationCase: RotationCase) -> String {
     describe {
-        let mac = PairedDevice(), phone = PairedDevice(), pad = PairedDevice()
+        let mac = PairedDevice(), phone = PairedDevice(), pad = PairedDevice(), newMac = PairedDevice()
         let key = VaultKey(), newKey = VaultKey(epoch: 2)
         let all = DeviceListContents(devices: [mac.record(), phone.record(addedBy: mac.id), pad.record(addedBy: mac.id)], checkpoint: nil)
         let s1 = try DeviceList.write(all, with: key, accountID: account, after: nil, signer: mac.signer).open(with: key, accountID: account, after: nil)
-        let kept = DeviceListContents(devices: [mac.record(), pad.record(addedBy: mac.id)], checkpoint: nil, retiredKeys: [RetiredKey(key)])
-        let v2 = try DeviceList.write(kept, with: newKey, accountID: account, after: s1, signer: mac.signer)
-        let delivery = try KeyDelivery.seal(.init(secretKey: nil, vaultKey: newKey), to: pad.id, agreementKey: pad.record().agreementKey, accountID: account, list: v2.head, from: mac.signer)
+        var padRecord = pad.record(addedBy: mac.id)
+        if rotationCase == .recipientKeysChanged { padRecord.signingKey = PairedDevice().signing.publicKey.x963Representation }
+        let retired = rotationCase == .wrongRetiredKey ? RetiredKey(epoch: 1, key: VaultKey().rawRepresentation) : RetiredKey(key)
+        var lists: [DeviceList] = []
+        var before = s1, rotator = mac
+        if rotationCase == .byANewerDevice {
+            let withNewMac = DeviceListContents(devices: all.devices + [newMac.record(addedBy: mac.id)], checkpoint: nil)
+            let v2 = try DeviceList.write(withNewMac, with: key, accountID: account, after: s1, signer: mac.signer)
+            before = try v2.open(with: key, accountID: account, after: s1)
+            lists.append(v2)
+            rotator = newMac
+        }
+        let staying = before.contents.devices.filter { $0.deviceID != phone.id }.map { $0.deviceID == pad.id ? padRecord : $0 }
+        let last = try DeviceList.write(DeviceListContents(devices: staying, checkpoint: nil, retiredKeys: [retired]), with: newKey, accountID: account, after: before, signer: rotator.signer)
+        lists.append(last)
+        let v2 = last
+        let delivery = try KeyDelivery.seal(.init(secretKey: nil, vaultKey: newKey), to: pad.id, agreementKey: pad.record().agreementKey, accountID: account, list: last.head, from: rotator.signer)
 
         switch rotationCase {
-        case .stays:
-            let received = try DeviceList.receiveRotation(delivery, lists: [v2], from: s1, holding: key, as: pad.id, agreementKey: pad.agreement, accountID: account)
+        case .stays, .byANewerDevice, .wrongRetiredKey, .recipientKeysChanged:
+            let received = try DeviceList.receiveRotation(delivery, lists: lists, from: s1, holding: key, as: pad.signer, agreementKey: pad.agreement, accountID: account)
             return "epoch \(received.vaultKey.epoch), \(listSummary(received.state))"
         case .removedReadsIt:
-            return listSummary(try DeviceList.receiveRotation(delivery, lists: [v2], from: s1, holding: key, as: phone.id, agreementKey: phone.agreement, accountID: account).state)
+            return listSummary(try DeviceList.receiveRotation(delivery, lists: [v2], from: s1, holding: key, as: phone.signer, agreementKey: phone.agreement, accountID: account).state)
         case .replayed:
-            let received = try DeviceList.receiveRotation(delivery, lists: [v2], from: s1, holding: key, as: pad.id, agreementKey: pad.agreement, accountID: account)
-            return listSummary(try DeviceList.receiveRotation(delivery, lists: [v2], from: received.state, holding: received.vaultKey, as: pad.id, agreementKey: pad.agreement, accountID: account).state)
+            let received = try DeviceList.receiveRotation(delivery, lists: [v2], from: s1, holding: key, as: pad.signer, agreementKey: pad.agreement, accountID: account)
+            return listSummary(try DeviceList.receiveRotation(delivery, lists: [v2], from: received.state, holding: received.vaultKey, as: pad.signer, agreementKey: pad.agreement, accountID: account).state)
         case .listSwapped:
             // The server hands over the real delivery with a list the removed phone wrote instead.
             let theirs = try DeviceList.write(all, with: key, accountID: account, after: s1, signer: phone.signer)
-            return listSummary(try DeviceList.receiveRotation(delivery, lists: [theirs], from: s1, holding: key, as: pad.id, agreementKey: pad.agreement, accountID: account).state)
+            return listSummary(try DeviceList.receiveRotation(delivery, lists: [theirs], from: s1, holding: key, as: pad.signer, agreementKey: pad.agreement, accountID: account).state)
         }
     }
 }

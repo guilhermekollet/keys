@@ -115,8 +115,10 @@ public struct DeviceListContents: Codable, Equatable, Sendable {
 /// what's written after it left is sealed under a key it never had.
 ///
 /// A device reads lists only through `walk` (or `open`, one at a time, under the key it holds), so
-/// where it ends up is always a list sealed under its own key: someone holding only an earlier key
-/// (a removed device) can't make it stop at a list of its own.
+/// where it ends up is always a list sealed under its own key: as long as that key is the current
+/// one, someone holding only an earlier key (a removed device) can't make it stop at a list of its
+/// own. A device whose key came from an envelope the server chose may hold an old one; closing that
+/// (rotating the secret and recovery keys on removal, a fork alert) is the app's and the server's.
 public struct DeviceList: Codable, Equatable, Sendable {
     public static let format = "keys-cloud-devices/1"
     /// The most a list may weigh sealed: well above a thousand devices, far below what would hurt.
@@ -240,7 +242,8 @@ public struct DeviceList: Codable, Equatable, Sendable {
     /// this device holds. The last list must be sealed under exactly that key: only devices holding
     /// it could have written it, and since each list names the hash of the one before, it vouches
     /// for the whole chain behind it, whose earlier epochs open with the keys it retired. Someone
-    /// holding only an older key can't make a device stop short at a list of its own.
+    /// holding only an older key can't make a device stop short at a list of its own, as long as
+    /// the key held is the current one (see the note on `DeviceList`).
     public static func walk(_ lists: [DeviceList], from start: State?, with vaultKey: VaultKey, accountID: UUID) throws -> State {
         guard let last = lists.last else {
             guard let start, start.head.epoch == vaultKey.epoch else { throw KeysCore.Failure.rolledBack }
@@ -283,20 +286,28 @@ public struct DeviceList: Codable, Equatable, Sendable {
         return contents
     }
 
-    /// What a device that stays receives when the vault key rotates: the delivery (from a device in
-    /// its list), and the lists from the one after `current` to the one the delivery names, read
-    /// with the new key. The new key must be newer than the one held (an old delivery replayed is
-    /// refused), and the list reached must be the delivery's, still listing both devices.
-    public static func receiveRotation(_ delivery: KeyDelivery, lists: [DeviceList], from current: State, holding held: VaultKey, as deviceID: UUID, agreementKey: P256.KeyAgreement.PrivateKey, accountID: UUID) throws -> (vaultKey: VaultKey, secretKey: AccountSecretKey?, state: State) {
+    /// What a device that stays receives when the vault key rotates: the delivery, and the lists
+    /// from the one after `current` to the one the delivery names, read with the new key. The new
+    /// key must be newer than the one held (an old delivery replayed is refused); the list reached
+    /// must be the delivery's, keep the key held among its retired keys, list this device with its
+    /// own keys, and list the sender, whose signature on the delivery is checked against it (so a
+    /// rotation by a device added since `current` is taken too). Nothing received is used before
+    /// that signature checks out.
+    public static func receiveRotation(_ delivery: KeyDelivery, lists: [DeviceList], from current: State, holding held: VaultKey, as me: DeviceSigner, agreementKey: P256.KeyAgreement.PrivateKey, accountID: UUID) throws -> (vaultKey: VaultKey, secretKey: AccountSecretKey?, state: State) {
         guard delivery.list.epoch > held.epoch, delivery.list.version > current.head.version else { throw KeysCore.Failure.rolledBack }
-        guard let sender = current.contents.devices.first(where: { $0.deviceID == delivery.senderID }),
-              let senderKey = try? P256.Signing.PublicKey(x963Representation: sender.signingKey) else { throw KeysCore.Failure.untrustedSignature }
-        let payload = try delivery.open(as: deviceID, agreementKey: agreementKey, accountID: accountID, senderKey: senderKey)
-        let vaultKey = try VaultKey(rawRepresentation: payload.vaultKey, epoch: payload.keyEpoch)
         guard lists.last?.head == delivery.list else { throw KeysCore.Failure.forked }
+        let payload = try delivery.openUnverified(as: me.deviceID, agreementKey: agreementKey, accountID: accountID)
+        let vaultKey = try VaultKey(rawRepresentation: payload.vaultKey, epoch: payload.keyEpoch)
         let state = try walk(lists, from: current, with: vaultKey, accountID: accountID)
-        guard state.contents.devices.contains(where: { $0.matches(delivery.senderID, signingKey: sender.signingKey) }),
-              state.contents.devices.contains(where: { $0.matches(deviceID, signingKey: $0.signingKey, agreementKey: agreementKey.publicKey.x963Representation) }) else { throw KeysCore.Failure.untrustedSignature }
+        guard state.head == delivery.list,
+              let senderKey = state.contents.trustedDevices[delivery.senderID],
+              DeviceSigner.verify(delivery.signature, of: delivery.signedBytes, for: .keyDelivery, by: senderKey),
+              state.contents.devices.contains(where: { $0.matches(me.deviceID, signingKey: me.publicKey.x963Representation, agreementKey: agreementKey.publicKey.x963Representation) })
+        else { throw KeysCore.Failure.untrustedSignature }
+        // The rotation kept the key it replaced, so whoever walks later can read what came before.
+        if held.epoch == current.head.epoch, state.contents.retiredKey(epoch: held.epoch)?.rawRepresentation != held.rawRepresentation {
+            throw KeysCore.Failure.unknownFormat
+        }
         return (vaultKey, payload.secretKey.flatMap(AccountSecretKey.init(bytes:)), state)
     }
 }
@@ -355,9 +366,20 @@ public struct KeyDelivery: Codable, Equatable, Sendable {
     /// `senderKey`, and opens with its agreement key. Who `senderKey` is decides everything: use
     /// `NewDeviceSession.finish` when pairing and `DeviceList.receiveRotation` on a rotation.
     func open(as recipient: UUID, agreementKey: P256.KeyAgreement.PrivateKey, accountID expected: UUID, senderKey: P256.Signing.PublicKey) throws -> Payload {
+        try checkShape(as: recipient, accountID: expected)
+        guard DeviceSigner.verify(signature, of: signedBytes, for: .keyDelivery, by: senderKey) else { throw KeysCore.Failure.untrustedSignature }
+        return try openUnverified(as: recipient, agreementKey: agreementKey, accountID: expected)
+    }
+
+    private func checkShape(as recipient: UUID, accountID expected: UUID) throws {
         guard format == Self.format, ephemeralKey.count == 65, list.hash.count == 32, sealed.count <= 4096 else { throw KeysCore.Failure.unknownFormat }
         guard accountID == expected, recipientID == recipient else { throw KeysCore.Failure.cannotOpen }
-        guard DeviceSigner.verify(signature, of: signedBytes, for: .keyDelivery, by: senderKey) else { throw KeysCore.Failure.untrustedSignature }
+    }
+
+    /// The payload before the signature is checked: only for `receiveRotation`, which learns who
+    /// may sign from the lists the payload's key opens, and checks it before using anything.
+    func openUnverified(as recipient: UUID, agreementKey: P256.KeyAgreement.PrivateKey, accountID expected: UUID) throws -> Payload {
+        try checkShape(as: recipient, accountID: expected)
         guard let ephemeral = try? P256.KeyAgreement.PublicKey(x963Representation: ephemeralKey) else { throw KeysCore.Failure.unknownFormat }
         do {
             let key = try Self.key(agreementKey.sharedSecretFromKeyAgreement(with: ephemeral), bound)
@@ -455,9 +477,9 @@ public struct PairingChallenge: Codable, Equatable, Sendable {
     }
 }
 
-/// The new device's side of one pairing. Each step happens once: it answers one challenge (a
-/// second, even after a failure, means a new session with a new request and nonce), and takes one
-/// delivery. That is what keeps a relay to a single one-in-a-million guess.
+/// The new device's side of one pairing. It makes its own request (and nonce), and each step
+/// happens once: it answers one challenge (a second, even after a failure, means a new session),
+/// and takes one delivery. That is what keeps a relay to a single one-in-a-million guess.
 ///
 /// 1. send `commitment`; 2. `answer` the challenge: send the request back, show the code;
 /// 3. once the person confirms both codes match, `finish` with the delivery and the list it names.
@@ -467,9 +489,9 @@ public final class NewDeviceSession {
     private var challenge: PairingChallenge?
     private var ended = false
 
-    public init(request: PairingRequest, agreementKey: P256.KeyAgreement.PrivateKey) throws {
-        guard agreementKey.publicKey.x963Representation == request.agreementKey, (try? request.record(addedBy: request.deviceID)) != nil else { throw KeysCore.Failure.unknownFormat }
-        self.request = request
+    /// A new request, with a nonce of its own: a nonce, once revealed, never serves another session.
+    public init(deviceID: UUID, name: String, signingKey: P256.Signing.PublicKey, agreementKey: P256.KeyAgreement.PrivateKey) {
+        request = PairingRequest(deviceID: deviceID, name: name, signingKey: signingKey, agreementKey: agreementKey.publicKey)
         self.agreementKey = agreementKey
     }
 
@@ -542,14 +564,15 @@ public final class TrustedDeviceSession {
         return try request.record(addedBy: sender.deviceID, at: date)
     }
 
-    /// The keys for the new device, bound to `list` (written with it, under `vaultKey`). Once.
-    public func deliver(secretKey: AccountSecretKey, vaultKey: VaultKey, list: DeviceList) throws -> KeyDelivery {
+    /// The keys for the new device, bound to `list`: the list this device wrote with it and
+    /// accepted (what `open` returned), under `vaultKey`. Once.
+    public func deliver(secretKey: AccountSecretKey, vaultKey: VaultKey, list state: DeviceList.State) throws -> KeyDelivery {
         guard !ended, let request else { throw KeysCore.Failure.pairingEnded }
         ended = true
-        let state = try list.openAnchored(at: list.head, with: vaultKey, accountID: challenge.accountID)
-        guard state.contents.devices.contains(where: { $0.matches(sender.deviceID, signingKey: challenge.senderSigningKey) }),
+        guard state.head.epoch == vaultKey.epoch,
+              state.contents.devices.contains(where: { $0.matches(sender.deviceID, signingKey: challenge.senderSigningKey) }),
               state.contents.devices.contains(where: { $0.matches(request.deviceID, signingKey: request.signingKey, agreementKey: request.agreementKey) }) else { throw KeysCore.Failure.unknownFormat }
-        return try KeyDelivery.seal(.init(secretKey: secretKey, vaultKey: vaultKey), to: request.deviceID, agreementKey: request.agreementKey, accountID: challenge.accountID, list: list.head, from: sender, ephemeral: ephemeral)
+        return try KeyDelivery.seal(.init(secretKey: secretKey, vaultKey: vaultKey), to: request.deviceID, agreementKey: request.agreementKey, accountID: challenge.accountID, list: state.head, from: sender, ephemeral: ephemeral)
     }
 }
 

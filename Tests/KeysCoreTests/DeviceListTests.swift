@@ -113,5 +113,10 @@ struct PairingTests {
         #expect(rotation(.removedReadsIt) == "cannotOpen")
         #expect(rotation(.replayed) == "rolledBack")
         #expect(rotation(.listSwapped) == "forked")
+        // A rotation by a device added since this one last looked is taken too.
+        #expect(rotation(.byANewerDevice) == "epoch 2, 3 devices, v3")
+        // The rotation must keep the very key it replaced, and this device's own keys.
+        #expect(rotation(.wrongRetiredKey) == "unknownFormat")
+        #expect(rotation(.recipientKeysChanged) == "untrustedSignature")
     }
 }
