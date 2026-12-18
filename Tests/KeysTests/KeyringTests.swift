@@ -314,4 +314,17 @@ struct KeyringTests {
         #expect(mac.unclaimedKeyrings.count == 1)
         restored.lock()
     }
+
+    @Test func aDeletedKeyComesBackWithUndoAndKeepsItsPrivateHalf() async throws {
+        let mac = FakeMac()
+        defer { mac.dispose() }
+        let (vault, project) = mac.vaultWithProject()
+        let key = try importKey(try sshKeyFile().text, into: vault, project: project)
+        vault.deleteKey(key.id, from: project)
+        #expect(vault.allKeys.isEmpty)
+        vault.restoreKey(key, at: 0, in: project)
+        #expect(vault.allKeys.map(\.key.id) == [key.id])
+        vault.lock()
+        #expect(try mac.keyringFile().entries.map(\.id) == [key.id])
+    }
 }

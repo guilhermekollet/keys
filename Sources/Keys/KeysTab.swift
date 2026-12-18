@@ -496,19 +496,11 @@ struct KeyDetailSheet: View {
         }
     }
 
+    /// The vault does the deleting and its undo: done here, in the view, it crashed the Swift 6.3
+    /// optimizer (ClosureLifetimeFixup) in release builds.
     private func delete() {
-        guard let p = vault.projects.firstIndex(where: { $0.id == projectID }),
-              let index = vault.projects[p].keys.firstIndex(where: { $0.id == keyID }) else { return }
-        let gone = vault.projects[p].keys.remove(at: index)
-        vault.projects[p].updatedAt = Date()
         dismiss()
-        // The undo calls into the vault, as links' does: closures nested in this one crashed the
-        // Swift 6.3 optimizer (ClosureLifetimeFixup) in release builds.
-        let vault = vault
-        let projectID = projectID
-        Toaster.shared.deleted(localized("Chave apagada")) {
-            vault.restoreKey(gone, at: index, in: projectID)
-        }
+        vault.deleteKey(keyID, from: projectID)
     }
 }
 

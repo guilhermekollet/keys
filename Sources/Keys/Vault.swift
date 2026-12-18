@@ -683,6 +683,20 @@ final class Vault: ObservableObject {
     }
 
     /// Puts back a link deleted from a project, where it was.
+    /// Takes a key out of its project, with a way to put it back for a few seconds. Its private
+    /// half leaves the keyring when the vault locks, if it is still gone then.
+    func deleteKey(_ id: KeyItem.ID, from projectID: Project.ID) {
+        guard let p = projects.firstIndex(where: { $0.id == projectID }),
+              let index = projects[p].keys.firstIndex(where: { $0.id == id }) else { return }
+        var project = projects[p]
+        let gone = project.keys.remove(at: index)
+        project.updatedAt = Date()
+        projects[p] = project
+        Toaster.shared.deleted(localized("Chave apagada")) { [weak self] in
+            self?.restoreKey(gone, at: index, in: projectID)
+        }
+    }
+
     func restoreKey(_ key: KeyItem, at index: Int, in projectID: Project.ID) {
         guard let p = projects.firstIndex(where: { $0.id == projectID }),
               !projects[p].keys.contains(where: { $0.id == key.id }) else { return }
