@@ -266,4 +266,52 @@ struct KeyringTests {
         #expect(try keysTakenIn(pairing: ["a": "a", "b": "b"]) == ["a", "b"])
         #expect(try keysTakenIn(pairing: ["a": "a", "b": "c"]) == ["a"])
     }
+
+    @Test func aKeyringKeyThatNoLongerOpensLeavesTheVaultOpening() async throws {
+        let mac = FakeMac()
+        defer { mac.dispose() }
+        let (vault, project) = mac.vaultWithProject()
+        _ = try importKey(try sshKeyFile().text, into: vault, project: project)
+        vault.lock()
+        mac.loseSecretsKeyInEnclave()
+        await vault.unlock()
+        #expect(vault.state == .unlocked)
+        #expect(vault.keyringProblem != nil)
+        vault.lock()
+    }
+
+    @Test func aRemovedKeyStaysInTheKeyringWhenItsVaultWasNotSaved() async throws {
+        let mac = FakeMac()
+        defer { mac.dispose() }
+        let (vault, project) = mac.vaultWithProject()
+        let key = try importKey(try sshKeyFile().text, into: vault, project: project)
+        #expect(vault.saveNow())
+        // Another copy of the app saves the vault meanwhile: this one's edits are kept aside.
+        let other = mac.launch()
+        await other.unlock()
+        other.addProject()
+        other.lock()
+        vault.projects[vault.projects.firstIndex { $0.id == project }!].keys.removeAll()
+        vault.lock()
+        #expect(try mac.keyringFile().entries.map(\.id) == [key.id])
+    }
+
+    @Test func importingOverADamagedVaultKeepsItsKeyring() async throws {
+        let mac = FakeMac()
+        defer { mac.dispose() }
+        let (vault, project) = mac.vaultWithProject()
+        _ = try importKey(try sshKeyFile().text, into: vault, project: project)
+        let backup = try await mac.backUp(vault)
+        _ = try importKey(try sshKeyFile().text, into: vault, project: project, name: "after the backup")
+        let old = try mac.keyringFile()
+        vault.lock()
+        try mac.damageVault()
+        let restored = mac.launch()
+        await restored.unlock()
+        _ = try await restored.importBackup(from: backup.url, password: "correct horse battery")
+        #expect(restored.state == .unlocked)
+        #expect(try mac.keyringFile().id != old.id)
+        #expect(mac.unclaimedKeyrings.count == 1)
+        restored.lock()
+    }
 }

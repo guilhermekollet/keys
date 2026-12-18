@@ -502,12 +502,12 @@ struct KeyDetailSheet: View {
         let gone = vault.projects[p].keys.remove(at: index)
         vault.projects[p].updatedAt = Date()
         dismiss()
+        // The undo calls into the vault, as links' does: closures nested in this one crashed the
+        // Swift 6.3 optimizer (ClosureLifetimeFixup) in release builds.
         let vault = vault
         let projectID = projectID
         Toaster.shared.deleted(localized("Chave apagada")) {
-            guard let p = vault.projects.firstIndex(where: { $0.id == projectID }),
-                  !vault.projects[p].keys.contains(where: { $0.id == gone.id }) else { return }
-            vault.projects[p].keys.insert(gone, at: min(index, vault.projects[p].keys.count))
+            vault.restoreKey(gone, at: index, in: projectID)
         }
     }
 }

@@ -103,12 +103,15 @@ struct DeviceKey {
 
     /// The key behind `handle`, once the person confirms with Touch ID or the Mac's password.
     func unlock(_ handle: Data, reason: String) async throws -> AgreementKey {
-        try await enclave.unlock([handle], reason: reason)[0]
+        try await unlock(handle, also: nil, reason: reason).key
     }
 
-    /// The keys behind several handles, with one confirmation for all of them.
-    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey] {
-        try await enclave.unlock(handles, reason: reason)
+    /// The key behind `handle` and, with the same confirmation, the one behind `extra` when it
+    /// opens: a key that doesn't (the keyring's, say) is nil and never stops the first.
+    func unlock(_ handle: Data, also extra: Data?, reason: String) async throws -> (key: AgreementKey, extra: AgreementKey?) {
+        let keys = try await enclave.unlock([handle] + (extra.map { [$0] } ?? []), reason: reason)
+        guard let first = keys.first ?? nil else { throw VaultError.unusableDeviceKey }
+        return (first, keys.count > 1 ? keys[1] : nil)
     }
 
     /// Whether `error` only means the person dismissed the Touch ID prompt.
@@ -132,8 +135,9 @@ extension DeviceKey.Role {
 protocol KeyEnclave {
     func makeKey() throws -> (handle: Data, key: AgreementKey)
     func publicKey(of handle: Data) throws -> Data
-    /// The keys behind `handles`, after one confirmation (Touch ID or the Mac's password).
-    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey]
+    /// The keys behind `handles`, after one confirmation (Touch ID or the Mac's password). The
+    /// first must open; any other that doesn't is nil.
+    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey?]
     /// Asks the person to confirm with Touch ID or the Mac's password, for showing or exporting
     /// a private key.
     func confirm(reason: String) async throws
@@ -166,10 +170,15 @@ struct SystemEnclave: KeyEnclave {
 
     /// The authentication context comes along with the keys, so the Secure Enclave doesn't ask
     /// again when the vault key and the keyring's secrets key are unwrapped.
-    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey] {
+    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey?] {
         let context = LAContext()
         try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
-        return try handles.map { try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: $0, authenticationContext: context) }
+        return try handles.enumerated().map { index, handle in
+            if index == 0 {
+                return try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: handle, authenticationContext: context)
+            }
+            return try? SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: handle, authenticationContext: context)
+        }
     }
 
     func confirm(reason: String) async throws {

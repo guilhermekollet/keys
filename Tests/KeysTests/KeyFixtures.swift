@@ -159,3 +159,21 @@ func anotherKey(withTheIDOf key: KeyItem) throws -> KeyItem {
     other.id = key.id
     return other
 }
+
+@MainActor
+extension FakeMac {
+    /// Makes the Secure Enclave stop opening the keyring's key, its Keychain item still there.
+    func loseSecretsKeyInEnclave() {
+        for name in secretsKeyItems {
+            if let handle = keychain.take(name) {
+                keychain.putBack(handle, as: name)
+                enclave.lostHandles.insert(handle)
+            }
+        }
+    }
+
+    /// Writes garbage over the vault file, as a damaged disk would.
+    func damageVault() throws {
+        try Data("not a vault".utf8).write(to: url(.standard).appendingPathComponent("vault.keys"))
+    }
+}

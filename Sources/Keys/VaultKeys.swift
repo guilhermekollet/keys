@@ -102,7 +102,7 @@ extension Vault {
 
     /// Moves a keyring no vault names to Backups, so a new one can take its place. Kept, not
     /// deleted: it may be one a crash kept this vault from naming.
-    private func setAsideUnclaimedKeyring() throws {
+    func setAsideUnclaimedKeyring() throws {
         let manager = FileManager.default
         guard manager.fileExists(atPath: keyringURL.path) else { return }
         do {
@@ -275,7 +275,8 @@ extension Vault {
                   let secret = try? KeySecret(kind: item.kind, sealedForm: entry.secret),
                   let text = try? secret.revealed(comment: item.comment),
                   let opened = try? ImportedKey.read(text),
-                  opened.fingerprint == item.fingerprint, opened.kind == item.kind else { return nil }
+                  opened.kind == item.kind, opened.fingerprint == item.fingerprint,
+                  opened.publicText == item.publicText else { return nil }
             return (item, entry.secret)
         }
     }

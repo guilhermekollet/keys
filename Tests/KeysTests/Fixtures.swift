@@ -756,10 +756,17 @@ final class FakeEnclave: KeyEnclave {
 
     private(set) var confirmations: [String] = []
 
-    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey] {
+    /// Handles the "Secure Enclave" no longer opens, as after it was reset.
+    var lostHandles: Set<Data> = []
+
+    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey?] {
         if failure == .cancelled { throw LAError(.userCancel) }
         confirmations.append(reason)
-        return try handles.map { try P256.KeyAgreement.PrivateKey(rawRepresentation: $0) }
+        return try handles.enumerated().map { index, handle in
+            let key = lostHandles.contains(handle) ? nil : try? P256.KeyAgreement.PrivateKey(rawRepresentation: handle)
+            if index == 0, key == nil { throw VaultError.unusableDeviceKey }
+            return key
+        }
     }
 
     func confirm(reason: String) async throws {
