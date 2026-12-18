@@ -9,17 +9,28 @@ enum Clipboard {
     private static let transient = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
     private static var clearing: Task<Void, Never>?
 
-    static func copy(_ text: String, secret: Bool) {
+    /// A private key's longest stay on the clipboard, whatever the setting says.
+    static let localOnlySeconds = 30
+
+    /// `localOnly` keeps the copy off Universal Clipboard and clears it within
+    /// `localOnlySeconds` even when the setting says never: for private keys.
+    static func copy(_ text: String, secret: Bool, localOnly: Bool = false) {
         let board = NSPasteboard.general
-        board.clearContents()
-        board.declareTypes(secret ? [.string, concealed, transient] : [.string], owner: nil)
+        // Written straight after clearing: `declareTypes` would start the contents over and drop
+        // the current-host-only option.
+        if localOnly {
+            board.prepareForNewContents(with: .currentHostOnly)
+        } else {
+            board.clearContents()
+        }
         board.setString(text, forType: .string)
         if secret {
             board.setString("", forType: concealed)
             board.setString("", forType: transient)
         }
         clearing?.cancel()
-        let seconds = Preferences.clipboardSeconds
+        let setting = Preferences.clipboardSeconds
+        let seconds = localOnly ? min(setting > 0 ? setting : localOnlySeconds, localOnlySeconds) : setting
         Toaster.shared.copied(clearsAfter: secret && seconds > 0 ? seconds : nil)
         guard secret, seconds > 0 else { return }
         let copied = board.changeCount

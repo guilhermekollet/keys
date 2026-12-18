@@ -3,6 +3,23 @@ import Foundation
 /// Everything in the vault, encoded to JSON and encrypted as a whole (see VaultFile).
 struct VaultContents: Codable, Equatable {
     var projects: [Project] = []
+    /// The keyring holding these projects' private keys (see Keyring); nil until the first one.
+    var keyring: KeyringBinding?
+
+    /// Whether earlier versions of the app could open these contents without losing anything:
+    /// they would drop the keys, so a vault with keys is saved as version 2, which they refuse.
+    var needsVersion2: Bool {
+        keyring != nil || projects.contains { !$0.keys.isEmpty }
+    }
+}
+
+/// Which keyring a vault uses: its id and a hash of its sealed secrets key. Both sit in the
+/// keyring file in the clear, so anyone who can write to the folder could copy the id into a
+/// keyring of their own, sealed for this Mac's public key with a secrets key they know; the hash,
+/// kept inside the encrypted vault, is what tells that keyring apart from this one.
+struct KeyringBinding: Codable, Equatable {
+    var id: UUID
+    var commitment: Data
 }
 
 /// A project and everything needed to pick it up again months later: what it is, how it runs,
@@ -21,6 +38,8 @@ struct Project: Codable, Identifiable, Hashable {
     var links: [ProjectLink] = []
     var environments: [EnvironmentSet] = [EnvironmentSet(name: "development")]
     var credentials: [Credential] = []
+    /// SSH keys, age and PGP keys, certificates (see KeyItem).
+    var keys: [KeyItem] = []
     var createdAt = Date()
     var updatedAt = Date()
     /// The project this one belongs to, such as a company and its products; nil at the top level.
@@ -553,6 +572,7 @@ extension VaultContents {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         projects = try container.value(.projects, or: [])
+        keyring = try container.decodeIfPresent(KeyringBinding.self, forKey: .keyring)
     }
 }
 
@@ -570,6 +590,7 @@ extension Project {
         links = try container.value(.links, or: [])
         environments = try container.value(.environments, or: [])
         credentials = try container.value(.credentials, or: [])
+        keys = try container.value(.keys, or: [])
         createdAt = try container.value(.createdAt, or: Date())
         updatedAt = try container.value(.updatedAt, or: createdAt)
         parentID = try container.decodeIfPresent(UUID.self, forKey: .parentID)

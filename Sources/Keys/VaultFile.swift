@@ -21,7 +21,9 @@ extension SecureEnclave.P256.KeyAgreement.PrivateKey: AgreementKey {}
 /// swapped from another vault.
 struct VaultFile: Codable, Equatable {
     static let formatName = "keys-vault"
-    static let currentVersion = 1
+    /// Version 2 is written only for vaults with keys, which version 1 apps would lose (see
+    /// `VaultContents.needsVersion2`); they refuse it instead. Version 1 is otherwise unchanged.
+    static let currentVersion = 2
 
     var format = VaultFile.formatName
     var version = VaultFile.currentVersion
@@ -36,21 +38,27 @@ struct VaultFile: Codable, Equatable {
     var contents: Data
 
     /// A new vault for `deviceKey`, with a fresh vault key, holding `plaintext`.
-    static func create(_ plaintext: Data, for deviceKey: AgreementKey) throws -> (file: VaultFile, key: SymmetricKey) {
+    static func create(_ plaintext: Data, for deviceKey: AgreementKey, version: Int = 1) throws -> (file: VaultFile, key: SymmetricKey) {
         let vaultKey = SymmetricKey(size: .bits256)
+        return (try sealing(plaintext, with: vaultKey, for: deviceKey.publicKey, version: version), vaultKey)
+    }
+
+    /// `plaintext` under `vaultKey`, which is wrapped anew for `recipient`: only its public half is
+    /// needed, so this never asks for Touch ID.
+    static func sealing(_ plaintext: Data, with vaultKey: SymmetricKey, for recipient: P256.KeyAgreement.PublicKey, version: Int) throws -> VaultFile {
         let ephemeral = P256.KeyAgreement.PrivateKey()
-        let recipient = deviceKey.publicKey.x963Representation
+        let recipientData = recipient.x963Representation
         let wrapping = try wrappingKey(
-            ephemeral.sharedSecretFromKeyAgreement(with: deviceKey.publicKey),
+            ephemeral.sharedSecretFromKeyAgreement(with: recipient),
             ephemeral: ephemeral.publicKey.x963Representation,
-            recipient: recipient
+            recipient: recipientData
         )
         let rawKey = vaultKey.withUnsafeBytes { Data($0) }
         // The header covers only the format and the keys, so it is known before anything is sealed.
-        var file = VaultFile(recipient: recipient, ephemeral: ephemeral.publicKey.x963Representation, wrappedKey: Data(), contents: Data())
+        var file = VaultFile(version: version, recipient: recipientData, ephemeral: ephemeral.publicKey.x963Representation, wrappedKey: Data(), contents: Data())
         file.wrappedKey = try ChaChaPoly.seal(rawKey, using: wrapping, authenticating: file.header).combined
         file.contents = try ChaChaPoly.seal(plaintext, using: vaultKey, authenticating: file.header).combined
-        return (file, vaultKey)
+        return file
     }
 
     /// The vault key, recovered with the device key. With the Secure Enclave key this is the step
@@ -89,7 +97,13 @@ struct VaultFile: Codable, Equatable {
 
     /// The same vault holding `plaintext` instead, sealed with a fresh nonce. The wrapped key is
     /// kept, so saving never needs the device key (or Touch ID) again.
-    func resealing(_ plaintext: Data, with vaultKey: SymmetricKey) throws -> VaultFile {
+    func resealing(_ plaintext: Data, with vaultKey: SymmetricKey, version: Int? = nil) throws -> VaultFile {
+        // Moving to another version changes the header both seals authenticate, so the vault key
+        // is wrapped again (for the same device key, by its public half).
+        if let version, version != self.version {
+            guard let recipientKey = try? P256.KeyAgreement.PublicKey(x963Representation: recipient) else { throw VaultError.damaged }
+            return try Self.sealing(plaintext, with: vaultKey, for: recipientKey, version: version)
+        }
         var file = self
         file.contents = try ChaChaPoly.seal(plaintext, using: vaultKey, authenticating: header).combined
         return file

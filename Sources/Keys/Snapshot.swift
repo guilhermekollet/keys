@@ -56,6 +56,13 @@ enum Snapshot {
                 try? await Task.sleep(for: .milliseconds(700))
             }
             vault.selection = selected
+            // Every key, from the sidebar.
+            vault.selection = nil
+            vault.showingKeys = true
+            try? await Task.sleep(for: .milliseconds(600))
+            write(window, to: folder.appendingPathComponent("all-keys.png"))
+            vault.showingKeys = false
+            vault.selection = selected
         }
 
         await draw(RootView().environmentObject(Vault(previewing: .new)), size: CGSize(width: 860, height: 620), to: folder, name: "lock-new")
@@ -128,6 +135,18 @@ enum Snapshot {
         let sampleBackup = BackupFile(url: URL(fileURLWithPath: "/Users/you/\(VaultBackup.suggestedFileName())"))
         await draw(ImportBackupSheet(file: sampleBackup).environmentObject(Vault(previewing: .new)), size: nil, to: folder, name: "backup-import-new-mac")
         await draw(ImportBackupSheet(file: sampleBackup).environmentObject(vault), size: nil, to: folder, name: "backup-import-merge")
+        if let project = vault.projects.first(where: { !$0.keys.isEmpty }) {
+            for key in project.keys {
+                await draw(KeyDetailSheet(projectID: project.id, keyID: key.id).environmentObject(vault), size: nil, to: folder, name: "key-\(key.storage.rawValue)")
+            }
+            await draw(NewKeySheet(projectID: project.id) { _ in }.environmentObject(vault), size: nil, to: folder, name: "key-new")
+            await draw(ImportKeySheet(projectID: project.id) { _ in }.environmentObject(vault), size: nil, to: folder, name: "key-import")
+            if let key = project.keys.first {
+                var ssh = key
+                ssh.storage = .keyring
+                await draw(ExportKeySheet(key: ssh).environmentObject(vault), size: nil, to: folder, name: "key-export")
+            }
+        }
         print("Snapshots in \(folder.path)")
         NSApp.terminate(nil)
     }

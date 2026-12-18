@@ -209,6 +209,8 @@ struct MainView: View {
                 if let id = vault.selection, let project = vault.binding(for: id) {
                     ProjectView(project: project)
                         .id(id)
+                } else if vault.showingKeys {
+                    AllKeysView()
                 } else {
                     HomeView()
                 }
@@ -477,6 +479,7 @@ struct MainView: View {
         List {
             if Search.words(query).isEmpty {
                 HomeRow()
+                KeysRow()
                 // The projects in use, as a tree. Archived ones aren't here at all: they live in
                 // Settings › Archived, out of the way.
                 // One line per visible project. A line held and dragged drops before or after
@@ -681,9 +684,10 @@ struct HomeRow: View {
     @State private var hovering = false
 
     var body: some View {
-        let selected = vault.selection == nil
+        let selected = vault.selection == nil && !vault.showingKeys
         Button {
             vault.selection = nil
+            vault.showingKeys = false
         } label: {
             HStack(spacing: 11) {
                 Image(systemName: "house.fill")

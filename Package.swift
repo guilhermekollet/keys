@@ -22,12 +22,13 @@ let package = Package(
         ),
         .executableTarget(
             name: "Keys",
+            dependencies: ["KeysCore"],
             resources: [.process("Resources")],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
             name: "KeysTests",
-            dependencies: ["Keys"],
+            dependencies: ["Keys", "KeysCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
     ]

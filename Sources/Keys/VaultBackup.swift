@@ -11,7 +11,9 @@ import Foundation
 /// file being refused. The password is never stored anywhere.
 struct VaultBackup: Codable, Equatable {
     static let formatName = "keys-backup"
-    static let currentVersion = 1
+    /// Version 2 carries private keys next to the contents (see `BackupPayload`); it is written
+    /// only when there are some, and version 1 apps refuse it instead of losing them.
+    static let currentVersion = 2
     static let fileExtension = "keys-backup"
     /// PBKDF2 rounds for a new backup: about half a second on a recent Mac, to make guessing slow.
     static let defaultIterations = 1_000_000
@@ -31,12 +33,12 @@ struct VaultBackup: Codable, Equatable {
     var sealed: Data
 
     /// A backup of `plaintext` that opens with `password`.
-    static func seal(_ plaintext: Data, password: String, iterations: Int = defaultIterations, createdAt: Date = Date()) throws -> VaultBackup {
+    static func seal(_ plaintext: Data, password: String, iterations: Int = defaultIterations, createdAt: Date = Date(), version: Int = 1) throws -> VaultBackup {
         guard password.count >= minimumPasswordLength else { throw BackupError.weakPassword }
         var salt = Data(count: 16)
         let status = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
         guard status == errSecSuccess else { throw BackupError.notABackup }
-        var backup = VaultBackup(iterations: iterations, salt: salt, createdAt: createdAt, sealed: Data())
+        var backup = VaultBackup(version: version, iterations: iterations, salt: salt, createdAt: createdAt, sealed: Data())
         let key = try deriveKey(password: password, salt: salt, iterations: iterations)
         backup.sealed = try ChaChaPoly.seal(plaintext, using: key, authenticating: backup.header).combined
         return backup
@@ -186,5 +188,38 @@ extension VaultContents {
             }
         }
         return result
+    }
+}
+
+/// What a backup holds: the vault's contents and, from version 2, the private keys of its keyring,
+/// opened, so they can be sealed again under the keyring of the vault they are brought into.
+struct BackupPayload: Codable, Equatable {
+    var contents: VaultContents
+    var keys: [Key] = []
+
+    struct Key: Codable, Equatable {
+        /// The id of the key's item in the contents.
+        var id: UUID
+        /// The private key's sealed form (see `KeySecret`), or a Secure Enclave key's handle, which
+        /// only works on the Mac it was made on.
+        var secret: Data
+    }
+
+    var version: Int { keys.isEmpty && !contents.needsVersion2 ? 1 : 2 }
+
+    func encoded() throws -> Data {
+        guard version == 2 else { return try Vault.encode(contents) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(self)
+    }
+
+    static func decode(_ data: Data, version: Int) throws -> BackupPayload {
+        guard version >= 2 else { return BackupPayload(contents: try Vault.decode(data)) }
+        do {
+            return try JSONDecoder().decode(BackupPayload.self, from: data)
+        } catch {
+            throw BackupError.notABackup
+        }
     }
 }

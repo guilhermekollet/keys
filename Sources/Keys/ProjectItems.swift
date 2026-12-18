@@ -11,6 +11,9 @@ struct ProjectItemsView: View {
     @Binding var deletingCredential: Credential.ID?
     let moveCredential: (Credential.ID, Project.ID) -> Void
     @State private var query = ""
+    /// The key open in a sheet, and the sheets that add one.
+    @State private var openKey: KeyItem.ID?
+    @State private var addingKey: KeySheet?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -29,61 +32,114 @@ struct ProjectItemsView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .sheet(item: $addingKey) { sheet in
+            switch sheet {
+            case .generate:
+                NewKeySheet(projectID: project.id) { added in
+                    reveal(.keys)
+                    openKey = added
+                }
+            case .import:
+                ImportKeySheet(projectID: project.id) { added in
+                    reveal(.keys)
+                    openKey = added
+                }
+            }
+        }
+        .sheet(item: Binding(get: { openKey.map(IdentifiedKey.init) }, set: { openKey = $0?.id })) { opened in
+            KeyDetailSheet(projectID: project.id, keyID: opened.id)
+        }
     }
 
     // MARK: Controls
 
     private var filter: ProjectSection { vault.section }
 
+    /// The chips, the search and Adicionar on one line. With six chips the line doesn't fit a
+    /// narrow window: the counts go first, then the search and the button shrink, and last the
+    /// chips scroll sideways.
     private var controls: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 2) {
-                ForEach(ProjectSection.allCases) { section in
-                    chip(section)
-                }
+        ViewThatFits(in: .horizontal) {
+            controlsRow(counts: true, searchWidth: 200, compactAdd: false)
+            controlsRow(counts: true, searchWidth: 150, compactAdd: true)
+            controlsRow(counts: false, searchWidth: 130, compactAdd: true)
+            HStack(spacing: 10) {
+                ScrollView(.horizontal, showsIndicators: false) { chips(counts: false) }
+                search(width: 120)
+                addMenu(compact: true)
             }
-            .padding(3)
-            .background(Theme.paper.opacity(0.07), in: Capsule())
-
-            Spacer(minLength: 8)
-
-            // The search looks through the list; the context has nothing for it to find.
-            if filter != .context {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.muted)
-                    TextField(localized("Buscar no projeto"), text: $query)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12.5))
-                    if !query.isEmpty {
-                        IconButton(symbol: "xmark.circle.fill", help: localized("Limpar a busca")) { query = "" }
-                            .frame(width: 18, height: 18)
-                    }
-                }
-                .padding(.horizontal, 9)
-                .frame(width: 200, height: 28)
-                .background(Theme.paper.opacity(0.06), in: Capsule())
-            }
-
-            Menu {
-                Button(localized("Novo acesso"), systemImage: "key", action: newCredential)
-                Button(localized("Nova variável"), systemImage: "curlybraces", action: newVariable)
-                Button(localized("Novo ambiente"), systemImage: "square.stack.3d.up", action: newEnvironment)
-                Button(localized("Novo link"), systemImage: "link", action: newLink)
-            } label: {
-                Label(localized("Adicionar"), systemImage: "plus")
-            }
-            .menuStyle(.button)
-            .buttonStyle(PillButtonStyle())
-            .menuIndicator(.hidden)
-            .fixedSize()
         }
     }
 
-    private func chip(_ section: ProjectSection) -> some View {
+    private func controlsRow(counts: Bool, searchWidth: CGFloat, compactAdd: Bool) -> some View {
+        HStack(spacing: 10) {
+            chips(counts: counts)
+            Spacer(minLength: 8)
+            search(width: searchWidth)
+            addMenu(compact: compactAdd)
+        }
+    }
+
+    private func chips(counts: Bool) -> some View {
+        HStack(spacing: 2) {
+            ForEach(ProjectSection.allCases) { section in
+                chip(section, showsCount: counts)
+            }
+        }
+        .padding(3)
+        .background(Theme.paper.opacity(0.07), in: Capsule())
+        .fixedSize()
+    }
+
+    /// The search looks through the list; the context has nothing for it to find.
+    @ViewBuilder
+    private func search(width: CGFloat) -> some View {
+        if filter != .context {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.muted)
+                TextField(localized("Buscar no projeto"), text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12.5))
+                if !query.isEmpty {
+                    IconButton(symbol: "xmark.circle.fill", help: localized("Limpar a busca")) { query = "" }
+                        .frame(width: 18, height: 18)
+                }
+            }
+            .padding(.horizontal, 9)
+            .frame(width: width, height: 28)
+            .background(Theme.paper.opacity(0.06), in: Capsule())
+        }
+    }
+
+    private func addMenu(compact: Bool) -> some View {
+        Menu {
+            Button(localized("Novo acesso"), systemImage: "key", action: newCredential)
+            Button(localized("Nova variável"), systemImage: "curlybraces", action: newVariable)
+            Button(localized("Novo ambiente"), systemImage: "square.stack.3d.up", action: newEnvironment)
+            Button(localized("Novo link"), systemImage: "link", action: newLink)
+            Divider()
+            Button(localized("Gerar chave…"), systemImage: "key.horizontal") { addingKey = .generate }
+            Button(localized("Importar chave…"), systemImage: "square.and.arrow.down") { addingKey = .import }
+        } label: {
+            if compact {
+                Image(systemName: "plus")
+                    .accessibilityLabel(localized("Adicionar"))
+            } else {
+                Label(localized("Adicionar"), systemImage: "plus")
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(PillButtonStyle())
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(localized("Adicionar"))
+    }
+
+    private func chip(_ section: ProjectSection, showsCount: Bool) -> some View {
         let active = filter == section
-        let count = count(section)
+        let count = showsCount ? count(section) : 0
         return Button {
             vault.section = section
         } label: {
@@ -94,7 +150,7 @@ struct ProjectItemsView: View {
                     Text("\(count)")
                         .font(.system(size: 11).monospacedDigit())
                         .opacity(0.65)
-                } else if section == .context && !(project.context.isEmpty && project.localPath.isEmpty) {
+                } else if showsCount && section == .context && !(project.context.isEmpty && project.localPath.isEmpty) {
                     // Something is written there.
                     Circle()
                         .frame(width: 5, height: 5)
@@ -118,9 +174,10 @@ struct ProjectItemsView: View {
 
     private func count(_ section: ProjectSection) -> Int {
         switch section {
-        case .all: project.credentials.count + variableCount + project.links.count
+        case .all: project.credentials.count + variableCount + project.keys.count + project.links.count
         case .credentials: project.credentials.count
         case .variables: variableCount
+        case .keys: project.keys.count
         case .links: project.links.count
         case .context: 0
         }
@@ -145,12 +202,14 @@ struct ProjectItemsView: View {
             !searching || environment.variables.contains { $0.matches(query) }
         }
         let links = project.links.filter { $0.matches(query) }
+        let keys = project.keys.filter { $0.matches(query) }
         let showsCredentials = filter == .all || filter == .credentials
         let showsVariables = filter == .all || filter == .variables
+        let showsKeys = filter == .all || filter == .keys
         let showsLinks = filter == .all || filter == .links
 
         if filter == .all && !searching && count(.all) == 0 {
-            EmptyTab(symbol: "tray", title: localized("Nada por aqui ainda"), text: localized("Os acessos, as variáveis de ambiente e os links do projeto aparecem aqui. Use Adicionar para começar."))
+            EmptyTab(symbol: "tray", title: localized("Nada por aqui ainda"), text: localized("Os acessos, as variáveis de ambiente, as chaves e os links do projeto aparecem aqui. Use Adicionar para começar."))
         } else {
             if showsCredentials && (!credentials.isEmpty || (filter == .credentials && !searching)) {
                 section(localized("Acessos"), count: credentials.count) {
@@ -182,6 +241,15 @@ struct ProjectItemsView: View {
                     }
                 }
             }
+            if showsKeys && (!keys.isEmpty || (filter == .keys && !searching)) {
+                section(localized("Chaves (as guardadas no cofre, não o app)"), count: keys.count) {
+                    if keys.isEmpty {
+                        EmptyTab(symbol: "key.horizontal", title: localized("Nenhuma chave"), text: localized("Chaves SSH, de age e PGP e certificados. A parte privada fica selada fora do cofre, e as chaves do Secure Enclave nunca saem deste Mac."))
+                    } else {
+                        KeysList(keys: keys) { openKey = $0 }
+                    }
+                }
+            }
             if showsLinks && (!links.isEmpty || (filter == .links && !searching)) {
                 section(localized("Links"), count: links.count) {
                     if links.isEmpty {
@@ -200,7 +268,7 @@ struct ProjectItemsView: View {
                     }
                 }
             }
-            if searching && (showsCredentials ? credentials.isEmpty : true) && (showsVariables ? environments.isEmpty : true) && (showsLinks ? links.isEmpty : true) {
+            if searching && (showsCredentials ? credentials.isEmpty : true) && (showsVariables ? environments.isEmpty : true) && (showsKeys ? keys.isEmpty : true) && (showsLinks ? links.isEmpty : true) {
                 Text(localized("Nada encontrado."))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.muted)

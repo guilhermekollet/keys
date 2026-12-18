@@ -26,6 +26,7 @@ final class Vault: ObservableObject {
         didSet {
             // Only edits: opening sets the projects before the state, so it never writes by itself.
             if state == .unlocked, projects != oldValue {
+                noteRemovedKeys(from: oldValue)
                 edited = true
                 scheduleSave()
                 scheduleBreachCheck(after: 3)
@@ -34,8 +35,12 @@ final class Vault: ObservableObject {
     }
     /// The project open in the main window, and the part of it on screen; the menu bar panel
     /// sets them too, to open an access or a variable where it is.
-    @Published var selection: Project.ID?
+    @Published var selection: Project.ID? {
+        didSet { if selection != nil { showingKeys = false } }
+    }
     @Published var section = ProjectSection.all
+    /// Whether the window shows every key (see AllKeysView) instead of the start page.
+    @Published var showingKeys = false
     @Published private(set) var isUnlocking = false
     /// When Touch ID last opened the vault; it locks again `Preferences.unlockMinutes` later.
     @Published private(set) var unlockedAt: Date?
@@ -60,8 +65,21 @@ final class Vault: ObservableObject {
     /// Nothing is saved and it never locks.
     let isSample: Bool
 
-    private let directory: URL
+    let directory: URL
     private let deviceKey: DeviceKey
+    /// The Secure Enclave key of the keyring's secrets key (see Keyring).
+    let secretsDeviceKey: DeviceKey
+    /// The keyring, open while the vault is, when there is one and it could be opened.
+    var keyring: Keyring?
+    /// The keyring of these contents (see `KeyringBinding`).
+    var keyringBinding: KeyringBinding?
+    /// Why the private keys can't be used, when the keyring couldn't be opened.
+    @Published var keyringProblem: String?
+    /// Keys removed while the vault was open: their private halves leave the keyring when it
+    /// locks, unless undo brought them back by then.
+    var removedKeyIDs: Set<UUID> = []
+    /// Whether the keyring as it was before this session was copied to Backups.
+    var keyringBackedUp = false
     private struct UnsavedEdits {
         let sealed: VaultFile
         /// The file as last saved. They only replace the vault while it is still this.
@@ -111,6 +129,7 @@ final class Vault: ObservableObject {
         isSample = sample
         self.directory = directory
         self.deviceKey = deviceKey
+        secretsDeviceKey = deviceKey.sibling(.secrets)
         if sample {
             state = .unlocked
             unlockedAt = Date()
@@ -126,6 +145,7 @@ final class Vault: ObservableObject {
         isSample = true
         directory = Self.directory
         deviceKey = Self.systemDeviceKey(for: Self.directory)
+        secretsDeviceKey = deviceKey.sibling(.secrets)
         keyAccessFailed = accessError != nil
         problem = accessError?.localizedDescription
         askedOnLaunch = true
@@ -146,14 +166,33 @@ final class Vault: ObservableObject {
     }
 
     /// A new device key and a vault for it holding `contents`.
-    private func createVault(with contents: VaultContents) throws {
+    private func createVault(with contents: VaultContents, keys: [BackupPayload.Key] = []) throws {
+        var contents = contents
+        // Private keys brought by a backup go into a new keyring of this Mac's.
+        var newKeyring: Keyring?
+        if !keys.isEmpty {
+            var made = try makeKeyring()
+            for (item, secret) in Self.verifiedKeys(keys, for: contents.projects) {
+                try made.add(item, secret: secret)
+            }
+            newKeyring = made
+            contents.keyring = made.file.binding
+        } else {
+            contents.keyring = nil
+        }
         let file: VaultFile, key: SymmetricKey
         do {
             // Looked at first so no key is made for nothing; `writeNew` is what guarantees it.
             (file, key) = try VaultFile.withFolderLocked(directory) {
                 guard !FileManager.default.fileExists(atPath: fileURL.path) else { throw VaultError.vaultExists }
                 let newKey = try deviceKey.create()
-                let created = try VaultFile.create(Self.encode(contents), for: newKey)
+                let created = try VaultFile.create(Self.encode(contents), for: newKey, version: contents.needsVersion2 ? 2 : 1)
+                if let newKeyring {
+                    // A keyring left by the vault this one replaces may hold keys the backup
+                    // doesn't: kept in Backups, not written over.
+                    try setAsideUnclaimedKeyring()
+                    try newKeyring.file.write(to: keyringURL)
+                }
                 try created.file.writeNew(to: fileURL)
                 return created
             }
@@ -165,6 +204,10 @@ final class Vault: ObservableObject {
         self.file = file
         self.key = key
         backedUp = true
+        keyring = newKeyring
+        keyringBinding = contents.keyring
+        keyringProblem = nil
+        keyringBackedUp = true
         unlockedAt = Date()
         projects = contents.projects
         edited = false
@@ -177,9 +220,11 @@ final class Vault: ObservableObject {
     /// Writes a copy of the open vault to `url`, sealed with `password` (see VaultBackup).
     func exportBackup(password: String, to url: URL) async throws {
         guard state == .unlocked else { return }
-        let plaintext = try Self.encode(VaultContents(projects: projects))
+        let payload = try await backupPayload()
+        let plaintext = try payload.encoded()
+        let version = payload.version
         // Deriving the key takes about half a second: off the main thread, so the window keeps drawing.
-        let backup = try await Task.detached { try VaultBackup.seal(plaintext, password: password) }.value
+        let backup = try await Task.detached { try VaultBackup.seal(plaintext, password: password, version: version) }.value
         try backup.write(to: url)
         Preferences.recordBackup()
     }
@@ -190,10 +235,13 @@ final class Vault: ObservableObject {
     func importBackup(from url: URL, password: String) async throws -> (added: Int, updated: Int) {
         let backup = try VaultBackup.read(from: url)
         let plaintext = try await Task.detached { try backup.open(password: password) }.value
-        let contents = try Self.decode(plaintext)
+        let payload = try BackupPayload.decode(plaintext, version: backup.version)
+        let contents = payload.contents
         switch state {
         case .unlocked:
             let result = VaultContents(projects: projects).merging(contents)
+            // The private keys first: an item is only brought in with its key sealed here.
+            try takeInKeys(payload.keys, for: result.contents.projects)
             projects = result.contents.projects
             return (result.added, result.updated)
         case .new, .unreadable:
@@ -203,7 +251,7 @@ final class Vault: ObservableObject {
                 guard state == .new else { throw VaultError.damaged }
             }
             problem = nil
-            try createVault(with: contents)
+            try createVault(with: contents, keys: payload.keys)
             return (contents.projects.count, 0)
         case .locked:
             // The interface asks to unlock first; this is a vault that appeared, or locked, meanwhile.
@@ -225,12 +273,15 @@ final class Vault: ObservableObject {
             let file = try waiting?.sealed ?? VaultFile.read(from: fileURL)
             // Checked before asking for Touch ID: a vault for another key can't open whatever the person does.
             let handle = try deviceKey.handle(for: file.recipient)
-            let unlocked = try await deviceKey.unlock(handle, reason: localized("destrancar o cofre"))
-            let key = try file.unwrapKey(with: unlocked)
+            // The keyring opens with the same Touch ID, when there is one and its key is here.
+            let found = findKeyring()
+            let unlocked = try await deviceKey.unlock(handle, also: found.handle, reason: localized("destrancar o cofre"))
+            let key = try file.unwrapKey(with: unlocked.key)
             let contents = try Self.decode(file.open(with: key))
             self.file = waiting?.lastSaved ?? file
             self.key = key
             backedUp = false
+            openKeyring(found, with: unlocked.extra, for: contents.keyring)
             forgetUnsaved()
             unlockedAt = Date()
             projects = contents.projects
@@ -257,11 +308,15 @@ final class Vault: ObservableObject {
     /// (see `unsaved`).
     func lock() {
         guard state == .unlocked, !isSample else { return }
-        if !saveNow() {
+        if saveNow() {
+            // Only once the vault without them is saved: if the edits were kept aside instead
+            // (which closes the vault), the vault on disk still has those keys.
+            if state == .unlocked { pruneKeyring() }
+        } else {
             // Without even a sealed copy, locking would be deleting: it stays open.
             guard let key, let file,
-                  let plaintext = try? Self.encode(VaultContents(projects: projects)),
-                  let sealed = try? file.resealing(plaintext, with: key)
+                  let plaintext = try? Self.encode(currentContents),
+                  let sealed = try? file.resealing(plaintext, with: key, version: currentContents.needsVersion2 ? 2 : nil)
             else { return }
             unsaved = UnsavedEdits(sealed: sealed, lastSaved: file)
             keepSavingAgain()
@@ -277,6 +332,10 @@ final class Vault: ObservableObject {
         edited = false
         key = nil
         file = nil
+        keyring = nil
+        keyringBinding = nil
+        keyringProblem = nil
+        removedKeyIDs = []
         unlockedAt = nil
         // Locked first, so clearing the projects isn't saved.
         state = .locked
@@ -340,6 +399,13 @@ final class Vault: ObservableObject {
 
     // MARK: Saving
 
+    /// Saves soon, for a change outside the projects (the keyring's id).
+    func saveSoon() {
+        guard state == .unlocked else { return }
+        edited = true
+        scheduleSave()
+    }
+
     private func scheduleSave() {
         if !isSample { saveStatus = .saving }
         pendingSave?.cancel()
@@ -361,12 +427,14 @@ final class Vault: ObservableObject {
         // With no edits there is only one thing to write: a vault that is no longer there.
         guard edited || !FileManager.default.fileExists(atPath: fileURL.path) else { return true }
         do {
-            let updated = try file.resealing(Self.encode(VaultContents(projects: projects)), with: key)
+            let contents = currentContents
+            let updated = try file.resealing(Self.encode(contents), with: key, version: contents.needsVersion2 ? 2 : nil)
             switch try store(updated, replacing: file) {
             case .saved:
                 self.file = updated
                 edited = false
                 if saveFailed { problem = keptAside }
+                syncKeyringNames()
             case .keptAside:
                 problem = keptAside
                 close()
@@ -501,7 +569,7 @@ final class Vault: ObservableObject {
         }
     }
 
-    private static func stamp(_ date: Date) -> String {
+    static func stamp(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd-HHmmss"
@@ -615,6 +683,27 @@ final class Vault: ObservableObject {
     }
 
     /// Puts back a link deleted from a project, where it was.
+    /// Takes a key out of its project, with a way to put it back for a few seconds. Its private
+    /// half leaves the keyring when the vault locks, if it is still gone then.
+    func deleteKey(_ id: KeyItem.ID, from projectID: Project.ID) {
+        guard let p = projects.firstIndex(where: { $0.id == projectID }),
+              let index = projects[p].keys.firstIndex(where: { $0.id == id }) else { return }
+        var project = projects[p]
+        let gone = project.keys.remove(at: index)
+        project.updatedAt = Date()
+        projects[p] = project
+        Toaster.shared.deleted(localized("Chave apagada")) { [weak self] in
+            self?.restoreKey(gone, at: index, in: projectID)
+        }
+    }
+
+    func restoreKey(_ key: KeyItem, at index: Int, in projectID: Project.ID) {
+        guard let p = projects.firstIndex(where: { $0.id == projectID }),
+              !projects[p].keys.contains(where: { $0.id == key.id }) else { return }
+        projects[p].keys.insert(key, at: min(index, projects[p].keys.count))
+        projects[p].updatedAt = Date()
+    }
+
     func restoreLink(_ link: ProjectLink, at index: Int, in projectID: Project.ID) {
         guard let p = projects.firstIndex(where: { $0.id == projectID }),
               !projects[p].links.contains(where: { $0.id == link.id }) else { return }
