@@ -20,33 +20,71 @@ struct DeviceKey {
     /// open with it; it is read, never written.
     static let originalAccount = "device-key"
 
+    /// What the key opens: the vault, or the keyring's secrets key (see Keyring). Each has its
+    /// own Keychain items, kept by the same rules.
+    enum Role {
+        case vault
+        case secrets
+
+        var accountPrefix: String { self == .vault ? DeviceKey.originalAccount : "secrets-key" }
+
+        func service(defaultFolder: Bool) -> String {
+            switch (self, defaultFolder) {
+            case (.vault, true): DeviceKey.defaultService
+            case (.vault, false): DeviceKey.customFolderService
+            case (.secrets, true): "com.guilhermekollet.keys.secrets"
+            case (.secrets, false): "com.guilhermekollet.keys.secrets.custom-folder"
+            }
+        }
+
+        var itemDescription: String {
+            self == .vault ? "Keys vault key (Secure Enclave)" : "Keys keyring secrets key (Secure Enclave)"
+        }
+    }
+
     static var isAvailable: Bool { SecureEnclave.isAvailable }
 
     private let keychain: Keychain
-    private let enclave: KeyEnclave
+    private let items: KeychainItems
+    let enclave: KeyEnclave
     private let isDefaultFolder: Bool
+    let role: Role
 
     /// The keys of the vault in `directory`. The Keychain and the Secure Enclave have no default
     /// here, so a test can't reach the real ones by leaving them out.
-    init(directory: URL, defaultDirectory: URL, items: KeychainItems, enclave: KeyEnclave) {
+    init(directory: URL, defaultDirectory: URL, items: KeychainItems, enclave: KeyEnclave, role: Role = .vault) {
         // However it is spelled, the default folder holds the real vault and needs its keys.
         let folder = directory.resolvingSymlinksInPath().path
         isDefaultFolder = folder.caseInsensitiveCompare(defaultDirectory.resolvingSymlinksInPath().path) == .orderedSame
-        keychain = Keychain(service: isDefaultFolder ? Self.defaultService : Self.customFolderService, items: items)
+        keychain = Keychain(service: role.service(defaultFolder: isDefaultFolder), items: items, description: role.itemDescription)
+        self.items = items
         self.enclave = enclave
+        self.role = role
     }
 
-    /// The Keychain account of the key with this public half (X9.63).
+    private init(isDefaultFolder: Bool, items: KeychainItems, enclave: KeyEnclave, role: Role) {
+        self.isDefaultFolder = isDefaultFolder
+        keychain = Keychain(service: role.service(defaultFolder: isDefaultFolder), items: items, description: role.itemDescription)
+        self.items = items
+        self.enclave = enclave
+        self.role = role
+    }
+
+    /// The same folder's key for another role, in the same Keychain and Secure Enclave.
+    func sibling(_ role: Role) -> DeviceKey {
+        DeviceKey(isDefaultFolder: isDefaultFolder, items: items, enclave: enclave, role: role)
+    }
+
+    /// The Keychain account of the vault key with this public half (X9.63).
     static func account(for publicKey: Data) -> String {
-        let digest = SHA256.hash(data: publicKey).map { String(format: "%02x", $0) }.joined()
-        return "\(originalAccount).\(digest)"
+        Role.vault.account(for: publicKey)
     }
 
     /// A new device key, saved next to any other. Creating it doesn't ask for Touch ID: only
     /// using its private half does.
     func create() throws -> AgreementKey {
         let (handle, key) = try enclave.makeKey()
-        try keychain.add(handle, account: Self.account(for: key.publicKey.x963Representation))
+        try keychain.add(handle, account: role.account(for: key.publicKey.x963Representation))
         return key
     }
 
@@ -54,8 +92,8 @@ struct DeviceKey {
     /// for Touch ID. Throws `missingDeviceKey` only when there is no such item: one that is
     /// there and can't be read is a `KeychainAccessError`.
     func handle(for recipient: Data) throws -> Data {
-        var saved = try keychain.load(account: Self.account(for: recipient))
-        if saved == nil, isDefaultFolder {
+        var saved = try keychain.load(account: role.account(for: recipient))
+        if saved == nil, isDefaultFolder, role == .vault {
             saved = try keychain.load(account: Self.originalAccount)
         }
         guard let saved else { throw VaultError.missingDeviceKey }
@@ -65,7 +103,12 @@ struct DeviceKey {
 
     /// The key behind `handle`, once the person confirms with Touch ID or the Mac's password.
     func unlock(_ handle: Data, reason: String) async throws -> AgreementKey {
-        try await enclave.unlock(handle, reason: reason)
+        try await enclave.unlock([handle], reason: reason)[0]
+    }
+
+    /// The keys behind several handles, with one confirmation for all of them.
+    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey] {
+        try await enclave.unlock(handles, reason: reason)
     }
 
     /// Whether `error` only means the person dismissed the Touch ID prompt.
@@ -75,13 +118,28 @@ struct DeviceKey {
     }
 }
 
+extension DeviceKey.Role {
+    /// The Keychain account of the key with this public half (X9.63).
+    func account(for publicKey: Data) -> String {
+        let digest = SHA256.hash(data: publicKey).map { String(format: "%02x", $0) }.joined()
+        return "\(accountPrefix).\(digest)"
+    }
+}
+
 // MARK: Secure Enclave
 
 /// What makes and uses device keys: the Secure Enclave in the app, software keys in the tests.
 protocol KeyEnclave {
     func makeKey() throws -> (handle: Data, key: AgreementKey)
     func publicKey(of handle: Data) throws -> Data
-    func unlock(_ handle: Data, reason: String) async throws -> AgreementKey
+    /// The keys behind `handles`, after one confirmation (Touch ID or the Mac's password).
+    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey]
+    /// Asks the person to confirm with Touch ID or the Mac's password, for showing or exporting
+    /// a private key.
+    func confirm(reason: String) async throws
+    /// A new signing key (P-256, for SSH) that never leaves the Secure Enclave: its handle and
+    /// public half (X9.63). Using it asks for Touch ID each time.
+    func makeSigningKey() throws -> (handle: Data, publicKey: Data)
 }
 
 struct SystemEnclave: KeyEnclave {
@@ -106,12 +164,29 @@ struct SystemEnclave: KeyEnclave {
         }
     }
 
-    /// The authentication context comes along with the key, so the Secure Enclave doesn't ask
-    /// again when the vault key is unwrapped.
-    func unlock(_ handle: Data, reason: String) async throws -> AgreementKey {
+    /// The authentication context comes along with the keys, so the Secure Enclave doesn't ask
+    /// again when the vault key and the keyring's secrets key are unwrapped.
+    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey] {
         let context = LAContext()
         try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
-        return try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: handle, authenticationContext: context)
+        return try handles.map { try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: $0, authenticationContext: context) }
+    }
+
+    func confirm(reason: String) async throws {
+        try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+    }
+
+    func makeSigningKey() throws -> (handle: Data, publicKey: Data) {
+        guard SecureEnclave.isAvailable else { throw VaultError.noSecureEnclave }
+        var error: Unmanaged<CFError>?
+        // Presence, not the current fingerprints: adding a finger in Settings would lose the key.
+        guard let access = SecAccessControlCreateWithFlags(
+            nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .userPresence], &error
+        ) else {
+            throw error!.takeRetainedValue() as Error
+        }
+        let key = try SecureEnclave.P256.Signing.PrivateKey(accessControl: access)
+        return (key.dataRepresentation, key.publicKey.x963Representation)
     }
 }
 
@@ -151,6 +226,7 @@ struct KeychainAccessError: LocalizedError, Equatable {
 private struct Keychain {
     let service: String
     let items: KeychainItems
+    let description: String
 
     private func item(_ account: String) -> [String: Any] {
         [
@@ -183,7 +259,7 @@ private struct Keychain {
         var entry = item(account)
         entry[kSecValueData as String] = data
         entry[kSecAttrLabel as String] = "Keys"
-        entry[kSecAttrDescription as String] = "Keys vault key (Secure Enclave)"
+        entry[kSecAttrDescription as String] = description
         let status = items.add(entry)
         guard status == errSecSuccess else {
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))

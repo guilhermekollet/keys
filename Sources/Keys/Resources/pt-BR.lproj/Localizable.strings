@@ -1,2 +1,7 @@
 /* The interface is written in Brazilian Portuguese: the keys in en.lproj and es.lproj are the
-   original text, so this table stays empty. It is here so macOS knows the app speaks Portuguese. */
+   original text, so this table stays empty but for keys that two places share in Portuguese and not in the
+   other languages. It is here so macOS knows the app speaks Portuguese. */
+
+/* The keys a project keeps; "Chaves" alone is the app's name, "Keys" in English and Spanish. */
+"Chaves (as guardadas no cofre, não o app)" = "Chaves";
+

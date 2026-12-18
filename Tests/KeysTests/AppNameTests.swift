@@ -23,4 +23,10 @@ struct AppNameTests {
         #expect(finderName(in: "en") == "Keys/Keys")
         #expect(finderName(in: "es") == "Keys/Keys")
     }
+
+    @Test func theKeysTabIsNotTheAppsName() {
+        #expect(keysTabName(in: "pt-BR") == "Chaves")
+        #expect(keysTabName(in: "en") == "Keys")
+        #expect(keysTabName(in: "es") == "Claves")
+    }
 }

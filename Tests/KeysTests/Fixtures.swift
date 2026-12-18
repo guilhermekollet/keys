@@ -421,6 +421,12 @@ func appName(onMacIn preferences: [String]) -> String {
     return String(localized: "Chaves", bundle: table)
 }
 
+/// The Keys tab's name in `language`, which shares "Chaves" with the app's name in Portuguese only.
+func keysTabName(in language: String) -> String {
+    guard let table = Interface.table(for: language) else { return "no table for \(language)" }
+    return String(localized: "Chaves (as guardadas no cofre, não o app)", bundle: table)
+}
+
 /// The name Finder, the Dock and the app menu show in `language`.
 func finderName(in language: String) -> String {
     let url = sources.appendingPathComponent("Resources/\(language).lproj/InfoPlist.strings")
@@ -748,9 +754,22 @@ final class FakeEnclave: KeyEnclave {
         return try P256.KeyAgreement.PrivateKey(rawRepresentation: handle).publicKey.x963Representation
     }
 
-    func unlock(_ handle: Data, reason: String) async throws -> AgreementKey {
+    private(set) var confirmations: [String] = []
+
+    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey] {
         if failure == .cancelled { throw LAError(.userCancel) }
-        return try P256.KeyAgreement.PrivateKey(rawRepresentation: handle)
+        confirmations.append(reason)
+        return try handles.map { try P256.KeyAgreement.PrivateKey(rawRepresentation: $0) }
+    }
+
+    func confirm(reason: String) async throws {
+        if failure == .cancelled { throw LAError(.userCancel) }
+        confirmations.append(reason)
+    }
+
+    func makeSigningKey() throws -> (handle: Data, publicKey: Data) {
+        let key = P256.Signing.PrivateKey()
+        return (key.rawRepresentation, key.publicKey.x963Representation)
     }
 }
 

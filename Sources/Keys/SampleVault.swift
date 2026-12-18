@@ -1,4 +1,5 @@
 import Foundation
+import KeysCore
 
 /// The made-up vault `Keys --sample` opens, for screenshots and UI work. Every value is fake.
 enum SampleVault {
@@ -124,9 +125,29 @@ enum SampleVault {
         for index in projects.indices {
             projects[index].tint = tints[projects[index].name] ?? .lavender
         }
+        // Made-up keys, made fresh each launch: only their public halves are kept here.
+        for index in projects.indices where projects[index].name == "Loja Aurora" {
+            projects[index].keys = sampleKeys(now: now)
+        }
         for index in projects.indices where projects[index].name == "App do Clube" {
             projects[index].archivedAt = now.addingTimeInterval(-86_400 * 200)
         }
         return [group] + projects
+    }
+
+    private static func sampleKeys(now: Date) -> [KeyItem] {
+        var keys: [KeyItem] = []
+        if let deploy = try? ImportedKey.generateSSH(.ed25519, comment: "deploy@loja-aurora") {
+            keys.append(KeyItem(deploy, name: "Deploy na Vercel", storage: .publicOnly, now: now))
+        }
+        if let server = try? ImportedKey.generateSSH(.ecdsaP256, comment: "ana@macbook") {
+            var item = KeyItem(server, name: "Servidor de produção", storage: .publicOnly, now: now)
+            item.storage = .secureEnclave
+            keys.append(item)
+        }
+        if let age = try? ImportedKey.generateAge(.x25519) {
+            keys.append(KeyItem(age, name: "Backups do banco", storage: .publicOnly, now: now))
+        }
+        return keys
     }
 }

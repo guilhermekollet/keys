@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What the project's list shows: everything, or one kind of item.
 enum ProjectSection: String, CaseIterable, Identifiable {
-    case all, credentials, variables, links, context
+    case all, credentials, variables, keys, links, context
     var id: Self { self }
 
     var title: String {
@@ -10,6 +10,7 @@ enum ProjectSection: String, CaseIterable, Identifiable {
         case .all: localized("Tudo")
         case .credentials: localized("Acessos")
         case .variables: localized("Variáveis")
+        case .keys: localized("Chaves (as guardadas no cofre, não o app)")
         case .links: localized("Links")
         case .context: localized("Contexto")
         }
