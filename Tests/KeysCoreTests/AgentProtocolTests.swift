@@ -224,6 +224,87 @@ private func signRequest(key: Data, data: Data, flags: UInt32 = 0) -> Data {
         let signature = try rsa.agentSignature(for: data, flags: 2)
         #expect(rsa.publicKey.isValidSignature(signature, for: data))
         #expect(throws: AgentRefusal.sha1) { try rsa.agentSignature(for: data, flags: 0) }
+        // The flags must ask for the hash the client named; with both, SHA-256, as OpenSSH does.
+        #expect(throws: AgentRefusal.unrecognizedData) {
+            try AgentPolicy.check(data, flags: 4, key: rsa.publicKey, rules: AgentKeyRules(), on: AgentConnection())
+        }
+        _ = try AgentPolicy.check(data, flags: 6, key: rsa.publicKey, rules: AgentKeyRules(), on: AgentConnection())
+        var reader = WireReader(try rsa.agentSignature(for: data, flags: 6))
+        let algorithm = try reader.text()
+        #expect(algorithm == "rsa-sha2-256")
+    }
+
+    @Test func theUserNameIsPlain() throws {
+        let key = try SSHPrivateKey.generate(.ed25519).publicKey
+        let session = sessionID()
+        _ = try SignPurpose.classify(loginData(session: session, key: key, user: "first.last+ci@corp-1_x"), for: key)
+        for user in ["", "git\n\n\n\nroot", "admin\u{202E}tset", String(repeating: "a", count: 65), "café"] {
+            #expect(throws: AgentRefusal.unrecognizedData) { try SignPurpose.classify(loginData(session: session, key: key, user: user), for: key) }
+        }
+    }
+
+    @Test func theSameBindAgainChangesNothing() throws {
+        let host = Host()
+        var connection = AgentConnection()
+        let bind = try host.bind(sessionID())
+        let first = connection.bind(bind)
+        let again = connection.bind(bind)
+        #expect(first && again && connection.binds.count == 1 && !connection.bindFailed)
+        // Another host's bind for the same session still fails.
+        let other = try Host().bind(bind.sessionID)
+        let otherHost = connection.bind(other)
+        #expect(!otherHost && connection.bindFailed)
+    }
+
+    @Test func aHostCertificateBindsByTheHostsKeyAndNamesItsAuthority() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("keys-cert-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let host = Host()
+        try (host.publicKey.line() + "\n").write(to: folder.appendingPathComponent("host.pub"), atomically: true, encoding: .utf8)
+        try keygen(["-q", "-t", "ed25519", "-N", "", "-f", "ca"], in: folder)
+        try keygen(["-q", "-s", "ca", "-I", "host", "-h", "-n", "git.example.com", "host.pub"], in: folder)
+        let caLine = try String(contentsOf: folder.appendingPathComponent("ca.pub"), encoding: .utf8)
+        let authority = try SSHPublicKey(blob: Data(base64Encoded: String(caLine.split(separator: " ")[1]))!)
+        let certLine = try String(contentsOf: folder.appendingPathComponent("host-cert.pub"), encoding: .utf8)
+        let certificate = Data(base64Encoded: String(certLine.split(separator: " ")[1]))!
+
+        let session = sessionID()
+        let plain = try host.bind(session)
+        let bind = try SessionBind(hostKeyBlob: certificate, sessionID: session, signature: plain.signature, isForwarding: false)
+        #expect(bind.isValid && bind.hostKey == host.publicKey && bind.authority == authority)
+        guard case .sessionBind(let read) = try AgentRequest.parse(Data(bind.message)) else { Issue.record("not read"); return }
+        #expect(read == bind)
+
+        // A rule naming the authority lets the key log in to the hosts it certified.
+        var connection = AgentConnection()
+        let bound = connection.bind(bind)
+        #expect(bound)
+        let key = try SSHPrivateKey.generate(.ed25519).publicKey
+        let byAuthority = AgentKeyRules(hosts: [AllowedHost(name: "*.example.com", hostKeys: [authority.blob])])
+        #expect(AgentPolicy.lists(byAuthority, on: connection))
+        _ = try AgentPolicy.check(loginData(session: session, key: key, hostKey: host.publicKey), flags: 0, key: key, rules: byAuthority, on: connection)
+        let elsewhere = AgentKeyRules(hosts: [AllowedHost(name: "github.com", hostKeys: [Host().publicKey.blob])])
+        #expect(throws: AgentRefusal.hostNotAllowed) {
+            try AgentPolicy.check(loginData(session: session, key: key), flags: 0, key: key, rules: elsewhere, on: connection)
+        }
+
+        // A certificate whose authority's signature doesn't check out is no bind at all.
+        var forged = certificate
+        forged[forged.count - 5] ^= 1
+        #expect(throws: (any Error).self) { try SessionBind(hostKeyBlob: forged, sessionID: session, signature: plain.signature, isForwarding: false) }
+    }
+
+    private func keygen(_ arguments: [String], in folder: URL) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen")
+        process.arguments = arguments
+        process.currentDirectoryURL = folder
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
     }
 
     @Test func enclaveSignaturesVerifyAsSSHSignatures() throws {
@@ -262,7 +343,9 @@ private func signRequest(key: Data, data: Data, flags: UInt32 = 0) -> Data {
         #expect(KnownHosts.keys(for: "github.com", in: text) == [github])
         #expect(KnownHosts.keys(for: "GitHub.com:22", in: text) == [github])
         #expect(KnownHosts.keys(for: "git.example.com:2222", in: text) == [other])
-        #expect(KnownHosts.keys(for: "git.example.com", in: text).isEmpty)
+        // Port 22 has no plain entry; the authority for *.example.com certifies it.
+        #expect(KnownHosts.keys(for: "git.example.com", in: text) == [github])
+        #expect(KnownHosts.keys(for: "elsewhere.org", in: text).isEmpty)
     }
 
     @Test func hashedNamesNeedAHintThatHashesToThem() {
@@ -271,6 +354,18 @@ private func signRequest(key: Data, data: Data, flags: UInt32 = 0) -> Data {
         #expect(KnownHosts.names(for: github, in: text, hints: ["evil.com", "github.com"]) == ["github.com"])
         #expect(KnownHosts.names(for: other, in: text, hints: ["github.com"]).isEmpty)
         #expect(KnownHosts.keys(for: "github.com", in: text) == [github])
+    }
+
+    @Test func wildcardsAndAuthoritiesFindAHostsKeys() {
+        let text = """
+        *.corp.example \(github.line())
+        @cert-authority *.corp.example \(other.line())
+        @revoked git.corp.example \(github.line())
+        """
+        #expect(KnownHosts.keys(for: "git.corp.example", in: text) == [github, other])
+        #expect(KnownHosts.keys(for: "corp.example", in: text).isEmpty)
+        // An authority's key never names a host.
+        #expect(KnownHosts.names(for: other, in: text).isEmpty)
     }
 
     @Test func damagedLinesAreSkipped() {

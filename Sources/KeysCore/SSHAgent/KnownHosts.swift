@@ -2,23 +2,31 @@ import CryptoKit
 import Foundation
 
 /// Reads `known_hosts` files, to name the host a session-bind's host key belongs to and to find
-/// a host's keys when one is added to a key's rules. Only what `ssh` itself writes is
-/// understood: plain and hashed names, `[host]:port`, and markers, which are skipped.
+/// a host's keys when one is added to a key's rules. Understood: plain, wildcard and hashed
+/// names, `[host]:port`, and `@cert-authority` lines (for adding a host); `@revoked` is skipped.
 public enum KnownHosts {
     /// One line: its names (or hashed names) and its key.
     struct Entry {
         let patterns: [String]
         let key: SSHPublicKey
+        /// An `@cert-authority` line: the key signs the hosts' certificates.
+        var isAuthority = false
     }
 
     static func entries(in text: String) -> [Entry] {
         text.split(whereSeparator: \.isNewline).compactMap { raw in
             let line = raw.trimmingCharacters(in: .whitespaces)
-            guard !line.isEmpty, !line.hasPrefix("#"), !line.hasPrefix("@") else { return nil }
-            let fields = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            guard !line.isEmpty, !line.hasPrefix("#") else { return nil }
+            var fields = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+            var isAuthority = false
+            if fields.first?.hasPrefix("@") == true {
+                guard fields.first == "@cert-authority" else { return nil }
+                isAuthority = true
+                fields.removeFirst()
+            }
             guard fields.count >= 3, let blob = Data(base64Encoded: fields[2]),
                   let key = try? SSHPublicKey(blob: blob), key.algorithm.sshName == fields[1] else { return nil }
-            return Entry(patterns: fields[0].split(separator: ",").map(String.init), key: key)
+            return Entry(patterns: fields[0].split(separator: ",").map(String.init), key: key, isAuthority: isAuthority)
         }
     }
 
@@ -26,7 +34,7 @@ public enum KnownHosts {
     /// names on the `ssh` command line, say) hashes to them; a hint is never taken on its own.
     public static func names(for hostKey: SSHPublicKey, in text: String, hints: [String] = []) -> [String] {
         var names: [String] = []
-        for entry in entries(in: text) where entry.key == hostKey {
+        for entry in entries(in: text) where entry.key == hostKey && !entry.isAuthority {
             for pattern in entry.patterns where !pattern.hasPrefix("!") {
                 if pattern.hasPrefix("|1|") {
                     names += hints.filter { matches(hashed: pattern, name: $0) }
@@ -39,7 +47,8 @@ public enum KnownHosts {
         return names.map(displayName).filter { seen.insert($0).inserted }
     }
 
-    /// The keys known for `host` (a name, `host:port` or `[host]:port`).
+    /// The keys known for `host` (a name, `host:port` or `[host]:port`), and the authorities
+    /// trusted to certify it.
     public static func keys(for host: String, in text: String) -> [SSHPublicKey] {
         let name = lookupName(host)
         var keys: [SSHPublicKey] = []
@@ -71,7 +80,19 @@ public enum KnownHosts {
 
     static func matches(pattern: String, name: String) -> Bool {
         if pattern.hasPrefix("|1|") { return matches(hashed: pattern, name: name) }
-        return pattern.lowercased() == name
+        // A few wildcards at most, so a crafted line can't make matching take forever.
+        guard pattern.count(where: { $0 == "*" }) <= 4 else { return false }
+        return glob(Array(pattern.lowercased()), Array(name))
+    }
+
+    /// `ssh_config`'s patterns: `*` for any run of characters, `?` for one.
+    static func glob(_ pattern: [Character], _ name: [Character]) -> Bool {
+        guard let first = pattern.first else { return name.isEmpty }
+        if first == "*" {
+            return (0 ... name.count).contains { glob(Array(pattern.dropFirst()), Array(name.dropFirst($0))) }
+        }
+        guard let character = name.first, first == "?" || first == character else { return false }
+        return glob(Array(pattern.dropFirst()), Array(name.dropFirst()))
     }
 
     /// `|1|salt|hash`: HMAC-SHA1 of the name under the salt, both base64.

@@ -5,11 +5,13 @@ import KeysCore
 /// The agent's Unix socket, `~/.keys/agent.sock`: a folder only the user can open (0700), a
 /// socket only the user can connect to (0600), and a path with no spaces that fits the 104
 /// bytes a socket path may take. One connection is one thread; there are at most
-/// `maxConnections`, and a message must arrive whole within `messageTimeout`.
+/// `maxConnections`, `maxPerProgram` of them from one process (a host `ssh -A` forwards to can
+/// open many through one `ssh`), and a message must arrive whole within `messageTimeout`.
 final class AgentServer: @unchecked Sendable {
     let socketURL: URL
     private let service: AgentService
     static let maxConnections = 64
+    static let maxPerProgram = 16
     static let messageTimeout: Int32 = 10_000
     /// How long a connection may sit idle: `ssh` keeps one open for its whole session.
     static let idleTimeout: Int32 = 12 * 60 * 60 * 1000
@@ -18,6 +20,13 @@ final class AgentServer: @unchecked Sendable {
     private var lockFile: Int32 = -1
     private let counter = NSLock()
     private var connections = 0
+    private var perProgram: [Int32: Int] = [:]
+    private var stopped = false
+    /// Called when the socket can no longer accept connections, so the agent can exit and
+    /// launchd start it again rather than keep running deaf.
+    var onAcceptFailure: (@Sendable () -> Void)?
+    /// How a connection's program is described; the tests stand in for the app that would run it.
+    var describe: @Sendable (AgentPeer) -> AgentClient? = { $0.client() }
 
     enum SetupError: LocalizedError {
         case unsafeFolder(String)
@@ -102,6 +111,9 @@ final class AgentServer: @unchecked Sendable {
     }
 
     func stop() {
+        counter.lock()
+        stopped = true
+        counter.unlock()
         if listener >= 0 {
             close(listener)
             listener = -1
@@ -120,6 +132,15 @@ final class AgentServer: @unchecked Sendable {
             let fd = accept(listener, nil, nil)
             if fd < 0 {
                 if errno == EINTR || errno == ECONNABORTED { continue }
+                // Out of descriptors or memory for now: wait, then accept again.
+                if [EMFILE, ENFILE, ENOMEM, ENOBUFS].contains(errno) {
+                    usleep(200_000)
+                    continue
+                }
+                counter.lock()
+                let wasStopped = stopped
+                counter.unlock()
+                if !wasStopped { onAcceptFailure?() }
                 return
             }
             _ = fcntl(fd, F_SETFD, FD_CLOEXEC)
@@ -134,7 +155,7 @@ final class AgentServer: @unchecked Sendable {
                 continue
             }
             let thread = Thread { [weak self] in
-                self?.serve(fd)
+                self?.serveCounted(fd)
                 close(fd)
                 self?.counter.lock()
                 self?.connections -= 1
@@ -145,8 +166,25 @@ final class AgentServer: @unchecked Sendable {
         }
     }
 
-    private func serve(_ fd: Int32) {
-        guard let peer = AgentPeer(socket: fd), let client = peer.client() else { return }
+    /// Serves a connection unless its program already holds `maxPerProgram`.
+    private func serveCounted(_ fd: Int32) {
+        guard let peer = AgentPeer(socket: fd) else { return }
+        counter.lock()
+        let held = perProgram[peer.pid, default: 0]
+        if held < Self.maxPerProgram { perProgram[peer.pid] = held + 1 }
+        counter.unlock()
+        guard held < Self.maxPerProgram else { return }
+        defer {
+            counter.lock()
+            perProgram[peer.pid] = (perProgram[peer.pid] ?? 1) - 1
+            if perProgram[peer.pid] == 0 { perProgram[peer.pid] = nil }
+            counter.unlock()
+        }
+        serve(fd, peer: peer)
+    }
+
+    private func serve(_ fd: Int32, peer: AgentPeer) {
+        guard let client = describe(peer) else { return }
         var connection = AgentConnection()
         while let body = Self.readMessage(fd) {
             guard let request = try? AgentRequest.parse(body) else { return }
@@ -194,26 +232,36 @@ final class AgentServer: @unchecked Sendable {
 
     /// One message's body, or nil when the connection ended, stalled or sent something too big.
     static func readMessage(_ fd: Int32) -> Data? {
-        guard let header = read(fd, count: 4, firstTimeout: idleTimeout) else { return nil }
+        // Waiting for a message may take hours; once its first byte is in, all of it must
+        // arrive within `messageTimeout`, however slowly it trickles.
+        var poller = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        while true {
+            let ready = poll(&poller, 1, idleTimeout)
+            if ready < 0, errno == EINTR { continue }
+            guard ready > 0 else { return nil }
+            break
+        }
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(messageTimeout) * 1_000_000
+        guard let header = read(fd, count: 4, deadline: deadline) else { return nil }
         let length = header.reduce(0) { $0 << 8 | Int($1) }
         guard length > 0, length <= AgentMessage.maxLength else { return nil }
-        return read(fd, count: length, firstTimeout: messageTimeout)
+        return read(fd, count: length, deadline: deadline)
     }
 
-    private static func read(_ fd: Int32, count: Int, firstTimeout: Int32) -> Data? {
+    private static func read(_ fd: Int32, count: Int, deadline: UInt64) -> Data? {
         var data = Data(count: count)
         var offset = 0
-        var timeout = firstTimeout
         while offset < count {
+            let now = DispatchTime.now().uptimeNanoseconds
+            guard now < deadline else { return nil }
             var poller = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-            let ready = poll(&poller, 1, timeout)
+            let ready = poll(&poller, 1, Int32(max(1, (deadline - now) / 1_000_000)))
             if ready < 0, errno == EINTR { continue }
             guard ready > 0 else { return nil }
             let got = data.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress! + offset, count - offset) }
             if got < 0, errno == EINTR { continue }
             guard got > 0 else { return nil }
             offset += got
-            timeout = messageTimeout
         }
         return data
     }

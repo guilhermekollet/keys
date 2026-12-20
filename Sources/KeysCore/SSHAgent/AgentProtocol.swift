@@ -98,25 +98,41 @@ public enum AgentRequest: Equatable, Sendable {
 public struct SessionBind: Equatable, Sendable {
     static let extensionName = "session-bind@openssh.com"
 
+    /// The host's own key, which signs the session id.
     public let hostKey: SSHPublicKey
+    /// The certificate authority that signed `hostKey`, when the host presented a certificate.
+    public let authority: SSHPublicKey?
+    /// The host key as sent: the plain key, or the certificate.
+    let hostKeyBlob: Data
     public let sessionID: Data
     public let signature: Data
     public let isForwarding: Bool
 
     public init(hostKey: SSHPublicKey, sessionID: Data, signature: Data, isForwarding: Bool) {
         self.hostKey = hostKey
+        authority = nil
+        hostKeyBlob = hostKey.blob
+        self.sessionID = sessionID
+        self.signature = signature
+        self.isForwarding = isForwarding
+    }
+
+    /// A bind whose host key is sent as `hostKeyBlob`: a plain key or a host certificate.
+    public init(hostKeyBlob: Data, sessionID: Data, signature: Data, isForwarding: Bool) throws {
+        (hostKey, authority) = try HostCertificate.hostKey(blob: hostKeyBlob)
+        self.hostKeyBlob = hostKeyBlob
         self.sessionID = sessionID
         self.signature = signature
         self.isForwarding = isForwarding
     }
 
     init(reading reader: inout WireReader) throws {
-        hostKey = try SSHPublicKey(blob: try reader.string())
-        sessionID = try reader.string()
-        signature = try reader.string()
+        let blob = try reader.string()
+        let sessionID = try reader.string()
+        let signature = try reader.string()
         let flag = try reader.byte()
         guard flag <= 1 else { throw KeyFormatError.malformed }
-        isForwarding = flag == 1
+        try self.init(hostKeyBlob: blob, sessionID: sessionID, signature: signature, isForwarding: flag == 1)
     }
 
     /// Whether the host key signed this session id. A session id is a hash: 20 to 64 bytes.
@@ -129,7 +145,7 @@ public struct SessionBind: Equatable, Sendable {
         var writer = WireWriter()
         writer.byte(AgentMessage.extensionRequest)
         writer.text(Self.extensionName)
-        writer.string(hostKey.blob)
+        writer.string(hostKeyBlob)
         writer.string(sessionID)
         writer.string(signature)
         writer.byte(isForwarding ? 1 : 0)

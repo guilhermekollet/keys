@@ -287,6 +287,7 @@ final class Vault: ObservableObject {
             projects = contents.projects
             edited = waiting != nil
             state = .unlocked
+            if !edited { dropWhatAnOlderKeyringBroughtBack() }
             // Edits opened from memory aren't on disk yet.
             if edited { scheduleSave() }
             if let selection, !projects.contains(where: { $0.id == selection }) { self.selection = nil }

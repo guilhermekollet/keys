@@ -28,6 +28,9 @@ struct KeyringFile: Codable, Equatable {
     /// The secrets key, sealed for `recipient`.
     var wrappedKey: Data
     var entries: [Entry] = []
+    /// Goes up with every write, under the MAC: with the newest one the Keychain records (see
+    /// `DeviceKey.keyringGeneration`), it tells an older copy from the current file.
+    var generation: Int?
     /// HMAC-SHA256 over everything above, with a key derived from the secrets key.
     var mac = Data()
 
@@ -221,6 +224,12 @@ struct Keyring {
     /// Takes in the entries of `other`, this same keyring as another copy of the app wrote it,
     /// that this one doesn't have and didn't remove (`removed`). `other` is checked with this
     /// keyring's secrets key first; a different keyring throws `otherVault`, a changed one `damaged`.
+    /// Marks the keyring as newer than `floor`, before it is written.
+    mutating func advanceGeneration(past floor: Int) {
+        file.generation = max(file.generation ?? 0, floor) + 1
+        file.mac = computeMAC()
+    }
+
     mutating func takeIn(_ other: KeyringFile, except removed: Set<UUID>) throws {
         guard other != file else { return }
         guard other.id == file.id, other.epoch == file.epoch, other.recipient == file.recipient,
@@ -229,6 +238,8 @@ struct Keyring {
         guard HMAC<SHA256>.isValidAuthenticationCode(other.mac, authenticating: theirs.macInput(), using: derived("mac")) else {
             throw KeyringError.damaged
         }
+        // An older copy put back in place has nothing to add: what is missing from it was removed.
+        guard (other.generation ?? 0) >= (file.generation ?? 0) else { return }
         let missing = other.entries.filter { entry in !removed.contains(entry.id) && !file.entries.contains { $0.id == entry.id } }
         guard !missing.isEmpty else { return }
         file.entries += missing
@@ -246,6 +257,7 @@ enum KeyringError: LocalizedError, Equatable {
     case missingFile
     case unavailable
     case mismatchedKey
+    case olderCopy
 
     var errorDescription: String? {
         switch self {
@@ -265,6 +277,8 @@ enum KeyringError: LocalizedError, Equatable {
             localized("O chaveiro não pôde ser aberto, então nenhuma chave privada foi guardada.")
         case .mismatchedKey:
             localized("A chave privada guardada não é a desta chave pública. Ela não foi usada.")
+        case .olderCopy:
+            localized("O chaveiro no disco era uma cópia mais antiga do que a última que o Chaves gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave.")
         }
     }
 }

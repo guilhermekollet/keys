@@ -29,6 +29,8 @@ public enum SignPurpose: Equatable, Sendable {
 public struct LoginRequest: Equatable, Sendable {
     public let sessionID: Data
     public let user: String
+    /// The signature algorithm the client named: for RSA, which hash it expects.
+    public let algorithm: String
     /// The server's host key, when the client put it in the request (OpenSSH 8.9 and later).
     public let hostKey: SSHPublicKey?
 
@@ -40,14 +42,23 @@ public struct LoginRequest: Equatable, Sendable {
         sessionID = try reader.string()
         guard (20 ... 64).contains(sessionID.count), try reader.byte() == Self.userAuthRequest else { throw AgentRefusal.unrecognizedData }
         user = try reader.text()
-        guard user.utf8.count <= 256, try reader.text() == "ssh-connection" else { throw AgentRefusal.unrecognizedData }
+        // The user is shown in the prompt, and a forwarded request comes from another machine:
+        // only the characters user names are made of, so it can't push the rest out of view.
+        guard Self.isPlainUser(user), try reader.text() == "ssh-connection" else { throw AgentRefusal.unrecognizedData }
         let method = try reader.text()
         guard method == "publickey" || method == Self.hostbound, try reader.byte() == 1 else { throw AgentRefusal.unrecognizedData }
-        let algorithm = try reader.text()
+        algorithm = try reader.text()
         guard try reader.string() == key.blob else { throw AgentRefusal.otherKey }
         guard Self.algorithm(algorithm, fits: key.algorithm) else { throw AgentRefusal.unrecognizedData }
-        hostKey = method == Self.hostbound ? try SSHPublicKey(blob: try reader.string()) : nil
+        hostKey = method == Self.hostbound ? try HostCertificate.hostKey(blob: try reader.string()).key : nil
         guard reader.isAtEnd else { throw AgentRefusal.unrecognizedData }
+    }
+
+    /// Letters, digits and `._-@+`, up to 64: what user names on servers are.
+    static func isPlainUser(_ user: String) -> Bool {
+        !user.isEmpty && user.utf8.count <= 64 && user.unicodeScalars.allSatisfy { scalar in
+            scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar) || "._-@+".unicodeScalars.contains(scalar))
+        }
     }
 
     /// Whether the signature algorithm named in the request is one for this key.
@@ -105,4 +116,6 @@ public enum AgentRefusal: Error, Equatable, Sendable {
     case otherSessionClient
     /// The keyring couldn't be opened or was changed.
     case keyringUnavailable
+    /// The keyring on disk is older than the newest one the app wrote: a copy put back.
+    case olderKeyring
 }

@@ -32,6 +32,11 @@ struct AgentRulesCard: View {
                                 }
                             }
                         }
+                        if rules.rememberMinutes > 0 {
+                            Text(localized("Depois de um Touch ID, o mesmo programa, no mesmo app, entra no mesmo host sem perguntar até o tempo acabar, a tela travar ou o Mac dormir. Cada entrada assim aparece numa notificação."))
+                                .font(.system(size: 11))
+                                .foregroundStyle(Theme.muted)
+                        }
                         hosts
                     }
                     if rules.usage != .login {
@@ -66,14 +71,23 @@ struct AgentRulesCard: View {
             }
             if let list = rules.hosts {
                 ForEach(list, id: \.self) { host in
-                    HStack {
+                    HStack(alignment: .top) {
                         Image(systemName: "server.rack")
                             .foregroundStyle(Theme.muted)
-                        Text(host.name)
-                            .font(.system(size: 12.5))
-                        Text(localized("\(host.hostKeys.count) chave(s) de host"))
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.muted)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(host.name)
+                                .font(.system(size: 12.5))
+                            // Taken from known_hosts, which any program can write to: shown so a
+                            // key that shouldn't be there can be seen.
+                            ForEach(host.hostKeys, id: \.self) { blob in
+                                Text(Self.describe(blob))
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(Theme.muted)
+                                    .textSelection(.enabled)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                        }
                         Spacer()
                         IconButton(symbol: "minus.circle", help: localized("Tirar da lista")) {
                             rules.hosts?.removeAll { $0 == host }
@@ -130,7 +144,7 @@ struct AgentRulesCard: View {
         let name = newHost.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
         let keys = KnownHosts.keys(for: name, in: SystemKeyringSource().knownHosts())
-        guard !keys.isEmpty else {
+        guard !keys.isEmpty, name.count <= 253 else {
             problem = localized("\(name) não está no known_hosts. Entre nele uma vez com ssh e adicione de novo.")
             return
         }
@@ -140,6 +154,12 @@ struct AgentRulesCard: View {
         list.append(AllowedHost(name: name, hostKeys: keys.map(\.blob)))
         rules.hosts = list
         newHost = ""
+    }
+
+    /// "ssh-ed25519 SHA256:…".
+    static func describe(_ blob: Data) -> String {
+        guard let key = try? SSHPublicKey(blob: blob) else { return "?" }
+        return "\(key.algorithm.sshName) \(key.fingerprint)"
     }
 
     private func save(_ updated: AgentKeyRules) {

@@ -58,31 +58,61 @@ struct AgentPeer {
 
     /// The client, described for the rules, the prompt and the log.
     func client() -> AgentClient? {
-        guard uid == getuid() else { return nil }
-        var path = Self.path(of: pid) ?? "?"
-        var signingID: String?
-        var cdhash: Data?
-        if let code = code() {
-            var staticCode: SecStaticCode?
-            if SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode {
-                var url: CFURL?
-                if SecCodeCopyPath(staticCode, [], &url) == errSecSuccess, let url { path = (url as URL).path }
-                var info: CFDictionary?
-                if SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-                   let info = info as? [String: Any] {
-                    signingID = info[kSecCodeInfoIdentifier as String] as? String
-                    cdhash = info[kSecCodeInfoUnique as String] as? Data
-                }
-            }
-        } else {
-            return nil
-        }
+        guard uid == getuid(), let code = code() else { return nil }
+        // The running code checked against its file: a program swapped on disk after it
+        // started, or unsigned, can't pass for the one whose identity the file shows.
+        let validated = SecCodeCheckValidity(code, [], nil) == errSecSuccess
+        let signing = Self.signing(of: code)
+        let path = signing.path ?? Self.path(of: pid) ?? "?"
         let parent = Self.parent(of: pid)
+        let responsible = Self.responsibleApp(of: pid)
         return AgentClient(
-            pid: pid, path: path, name: (path as NSString).lastPathComponent, signingID: signingID, cdhash: cdhash,
-            responsible: Self.responsibleApp(from: pid), parent: parent.map { "\($0.pid)@\($0.started)" } ?? "-",
+            pid: pid, path: path, name: (path as NSString).lastPathComponent, signingID: signing.id, cdhash: signing.cdhash,
+            validated: validated, isApple: validated && Self.satisfies(code, "anchor apple"),
+            responsible: responsible?.name, responsibleIdentity: responsible?.identity,
+            parent: parent.map { "\($0.pid)@\($0.started)" } ?? "-",
             hints: Self.arguments(of: pid), sameSession: Self.ownSessionID == sessionID
         )
+    }
+
+    private static func signing(of code: SecCode) -> (path: String?, id: String?, team: String?, cdhash: Data?) {
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return (nil, nil, nil, nil) }
+        var url: CFURL?
+        let path = SecCodeCopyPath(staticCode, [], &url) == errSecSuccess ? (url as URL?)?.path : nil
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let info = info as? [String: Any] else { return (path, nil, nil, nil) }
+        return (path, info[kSecCodeInfoIdentifier as String] as? String, info[kSecCodeInfoTeamIdentifier as String] as? String,
+                info[kSecCodeInfoUnique as String] as? Data)
+    }
+
+    private static func satisfies(_ code: SecCode, _ requirement: String) -> Bool {
+        var compiled: SecRequirement?
+        guard SecRequirementCreateWithString(requirement as CFString, [], &compiled) == errSecSuccess, let compiled else { return false }
+        return SecCodeCheckValidity(code, [], compiled) == errSecSuccess
+    }
+
+    /// The app macOS holds responsible for `pid` (Terminal for an `ssh` typed in it), when it is
+    /// signed by Apple or a known developer: its name for the prompt, and its signer and
+    /// identifier, which a remembered approval is tied to. A folder named like an app proves
+    /// nothing, so the process tree isn't searched for one.
+    static func responsibleApp(of pid: Int32) -> (name: String, identity: String)? {
+        typealias Responsible = @convention(c) (pid_t) -> pid_t
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid") else { return nil }
+        let responsible = unsafeBitCast(symbol, to: Responsible.self)(pid)
+        guard responsible > 1, responsible != pid else { return nil }
+        var code: SecCode?
+        let attributes = [kSecGuestAttributePid: NSNumber(value: responsible)] as CFDictionary
+        guard SecCodeCopyGuestWithAttributes(nil, attributes, [], &code) == errSecSuccess, let code,
+              satisfies(code, "anchor apple generic") else { return nil }
+        let signing = signing(of: code)
+        guard let id = signing.id, let path = signing.path else { return nil }
+        let bundle = Bundle(path: path)
+        let name = bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        return (name, "\(signing.team ?? "apple")/\(id)")
     }
 
     // MARK: The process tree
@@ -102,24 +132,6 @@ struct AgentPeer {
         var parentInfo = proc_bsdinfo()
         guard parent > 1, proc_pidinfo(parent, PROC_PIDTBSDINFO, 0, &parentInfo, size) == size else { return (parent, "-") }
         return (parent, "\(parentInfo.pbi_start_tvsec).\(parentInfo.pbi_start_tvusec)")
-    }
-
-    /// The first app up the process tree: "Terminal", "Visual Studio Code".
-    static func responsibleApp(from pid: Int32) -> String? {
-        var current = pid
-        for _ in 0 ..< 32 {
-            guard current > 1 else { return nil }
-            if let path = path(of: current), let range = path.range(of: ".app/Contents/MacOS/") {
-                let bundlePath = String(path[..<range.lowerBound]) + ".app"
-                let bundle = Bundle(path: bundlePath)
-                return bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-                    ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String
-                    ?? ((bundlePath as NSString).lastPathComponent as NSString).deletingPathExtension
-            }
-            guard let parent = parent(of: current) else { return nil }
-            current = parent.pid
-        }
-        return nil
     }
 
     /// The words of a process's command line that could be host names: `git@github.com` gives

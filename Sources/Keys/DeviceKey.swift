@@ -70,6 +70,44 @@ struct DeviceKey {
         self.role = role
     }
 
+    // MARK: The keyring's generation
+
+    /// Where the newest generation written of each keyring is kept, so neither the app nor the
+    /// SSH agent takes an older copy of it (from Backups, say) for the current one: its MAC
+    /// still checks out. Keyed by the keyring's id, whatever folder it is in.
+    static let generationService = "com.guilhermekollet.keys.keyring-generation"
+
+    private func generationItem(_ id: UUID) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: Self.generationService,
+            kSecAttrAccount as String: id.uuidString,
+        ]
+    }
+
+    /// The newest generation written of keyring `id`; nil when none was recorded or the
+    /// Keychain won't say.
+    func keyringGeneration(of id: UUID) -> Int? {
+        var query = generationItem(id)
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        query[kSecReturnData as String] = true
+        let (status, result) = items.copyMatching(query)
+        guard status == errSecSuccess, let data = result as? Data else { return nil }
+        return Int(String(decoding: data, as: UTF8.self))
+    }
+
+    /// Records that keyring `id` was written at `generation`.
+    func recordKeyringGeneration(_ generation: Int, of id: UUID) {
+        let data = Data(String(generation).utf8)
+        if items.update(generationItem(id), with: [kSecValueData as String: data]) == errSecItemNotFound {
+            var item = generationItem(id)
+            item[kSecValueData as String] = data
+            item[kSecAttrLabel as String] = "Keys"
+            item[kSecAttrDescription as String] = "Keys keyring generation"
+            _ = items.add(item)
+        }
+    }
+
     /// The same folder's key for another role, in the same Keychain and Secure Enclave.
     func sibling(_ role: Role) -> DeviceKey {
         DeviceKey(isDefaultFolder: isDefaultFolder, items: items, enclave: enclave, role: role)
@@ -206,6 +244,7 @@ struct SystemEnclave: KeyEnclave {
 protocol KeychainItems {
     func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: Any?)
     func add(_ item: [String: Any]) -> OSStatus
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus
 }
 
 struct SystemKeychainItems: KeychainItems {
@@ -217,6 +256,10 @@ struct SystemKeychainItems: KeychainItems {
 
     func add(_ item: [String: Any]) -> OSStatus {
         SecItemAdd(item as CFDictionary, nil)
+    }
+
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus {
+        SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
     }
 }
 

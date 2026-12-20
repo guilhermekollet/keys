@@ -168,11 +168,19 @@ a program that ran another one after connecting from the one that connected.
 Before anything is asked, the rules decide: a host outside a key's list, a forwarded connection,
 or data that is neither a login nor a file signature is refused without a prompt. A login must be
 for the session `ssh` bound the connection to (OpenSSH's `session-bind@openssh.com`, whose host
-signature is checked). After Touch ID the keyring's MAC is checked before signing, so a name or a
-rule changed in the file is caught. Identical requests from the same parent (a `git` fetching
-submodules, a rebase signing commits) share one approval while they keep coming, within two
-minutes. A remembered approval is forgotten when the vault or the screen locks and when the Mac
-sleeps, and each signature given without asking shows a notification.
+signature is checked); hosts that present OpenSSH host certificates are bound by their own key, and a
+key's host list may name the certificate authority. After Touch ID the keyring's MAC is checked
+before signing, so a name or a rule changed in the file is caught; the Keychain keeps the newest
+generation of the keyring the app wrote, so an older copy put back in its place is refused.
+
+Identical requests from the same parent (a `git` fetching submodules, a rebase signing commits)
+share one approval while they keep coming, within two minutes and up to 32 signatures, logged as
+such. Forwarded and unconfirmed logins never share one. A remembered login is tied to the key,
+the account, the host, the program and the app macOS holds responsible for it (checked by its
+signature, not its name); it is forgotten when the vault or the screen locks and when the Mac
+sleeps, and each signature given without asking shows a notification. Names in the Touch ID
+window are cleaned of line breaks and direction marks, and a program not signed by Apple is shown
+by its path.
 
 ### Moving to another Mac
 

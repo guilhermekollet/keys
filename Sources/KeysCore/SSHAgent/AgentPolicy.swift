@@ -42,15 +42,17 @@ public struct AgentKeyRules: Codable, Equatable, Sendable {
         allowForwarding = try container.decodeIfPresent(Bool.self, forKey: .allowForwarding) ?? false
     }
 
-    /// Whether `hostKey` is one of the allowed hosts'; any host when there is no list.
-    public func allows(_ hostKey: SSHPublicKey) -> Bool {
-        guard let hosts else { return true }
-        return hosts.contains { $0.hostKeys.contains(hostKey.blob) }
+    /// Whether `hostKey` is one of the allowed hosts', or was certified by an authority listed as
+    /// one; any host when there is no list.
+    public func allows(_ hostKey: SSHPublicKey, authority: SSHPublicKey? = nil) -> Bool {
+        hosts == nil || host(with: hostKey, authority: authority) != nil
     }
 
-    /// The listed host with this host key, for its name.
-    public func host(with hostKey: SSHPublicKey) -> AllowedHost? {
-        hosts?.first { $0.hostKeys.contains(hostKey.blob) }
+    /// The listed host with this host key (or its certificate's authority), for its name.
+    public func host(with hostKey: SSHPublicKey, authority: SSHPublicKey? = nil) -> AllowedHost? {
+        hosts?.first { $0.hostKeys.contains(hostKey.blob) } ?? authority.flatMap { authority in
+            hosts?.first { $0.hostKeys.contains(authority.blob) }
+        }
     }
 }
 
@@ -79,6 +81,8 @@ public struct AgentConnection: Sendable {
     /// Takes a session-bind; false when it is refused. A connection used to log in is bound
     /// once; forwarding adds one per hop, up to 16, never the same session twice.
     public mutating func bind(_ bind: SessionBind?) -> Bool {
+        // The same bind again changes nothing; OpenSSH's agent answers it with success too.
+        if let bind, !bindFailed, binds.contains(bind) { return true }
         guard let bind, !bindFailed, binds.count < 16,
               !binds.contains(where: { $0.sessionID == bind.sessionID }),
               binds.last?.isForwarding != false else {
@@ -87,6 +91,16 @@ public struct AgentConnection: Sendable {
         }
         binds.append(bind)
         return true
+    }
+
+    /// The authority that certified `hostKey` on this connection, when it came as a certificate.
+    public func authority(of hostKey: SSHPublicKey) -> SSHPublicKey? {
+        binds.last { $0.hostKey == hostKey }?.authority
+    }
+
+    /// Whether `rules` let a login reach `hostKey`, as bound on this connection.
+    func allows(_ hostKey: SSHPublicKey, by rules: AgentKeyRules) -> Bool {
+        rules.allows(hostKey, authority: authority(of: hostKey))
     }
 
     /// Whether `ssh -A` forwarded this connection: its first bind says so.
@@ -132,10 +146,10 @@ public enum AgentPolicy {
     public static func lists(_ rules: AgentKeyRules, on connection: AgentConnection) -> Bool {
         guard rules.enabled, !connection.bindFailed else { return false }
         if connection.isForwarded {
-            return rules.allowForwarding && rules.hosts != nil && connection.binds.allSatisfy { rules.allows($0.hostKey) }
+            return rules.allowForwarding && rules.hosts != nil && connection.binds.allSatisfy { rules.allows($0.hostKey, authority: $0.authority) }
         }
-        if let host = connection.binds.last?.hostKey {
-            return rules.usage.logins && rules.allows(host)
+        if let last = connection.binds.last {
+            return rules.usage.logins && rules.allows(last.hostKey, authority: last.authority)
         }
         // `ssh-keygen -Y sign` looks for the key in the list before it asks for a signature.
         return rules.usage.files || (rules.usage.logins && rules.hosts == nil)
@@ -155,17 +169,22 @@ public enum AgentPolicy {
             return Ask(purpose: purpose, destination: nil, rememberable: false)
         case .login(let login):
             guard rules.usage.logins else { throw AgentRefusal.notOffered }
+            // RSA: the hash the flags ask for must be the one the client named.
+            if key.algorithm == .rsa {
+                let expected = flags & AgentMessage.rsaSHA256 != 0 ? "rsa-sha2-256" : "rsa-sha2-512"
+                guard login.algorithm == expected else { throw AgentRefusal.unrecognizedData }
+            }
             let destination = try connection.destination(of: login)
             switch destination {
             case .unconfirmed:
                 guard rules.hosts == nil else { throw AgentRefusal.hostNotAllowed }
                 return Ask(purpose: purpose, destination: destination, rememberable: false)
             case .host(let host):
-                guard rules.allows(host) else { throw AgentRefusal.hostNotAllowed }
+                guard connection.allows(host, by: rules) else { throw AgentRefusal.hostNotAllowed }
                 return Ask(purpose: purpose, destination: destination, rememberable: rules.rememberMinutes > 0)
             case .forwarded(let through, let host):
                 guard rules.allowForwarding, rules.hosts != nil else { throw AgentRefusal.forwardingNotAllowed }
-                guard (through + [host]).allSatisfy(rules.allows) else { throw AgentRefusal.hostNotAllowed }
+                guard (through + [host]).allSatisfy({ connection.allows($0, by: rules) }) else { throw AgentRefusal.hostNotAllowed }
                 return Ask(purpose: purpose, destination: destination, rememberable: false)
             }
         }

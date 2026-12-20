@@ -574,7 +574,6 @@
 "A chave privada guardada não é a desta chave pública. Ela não foi usada." = "The stored private key isn't this public key's. It wasn't used.";
 
 /* SSH agent */
-"%lld chave(s) de host" = "%lld host key(s)";
 "%@ com a chave %@, a pedido de %@" = "%@ with the key %@, at the request of %@";
 "%@ não está no known_hosts. Entre nele uma vez com ssh e adicione de novo." = "%@ isn't in known_hosts. Log in to it once with ssh and add it again.";
 "%@ usou %@ para %@, sem perguntar (aprovação lembrada)." = "%@ used %@ to %@ without asking (remembered approval).";
@@ -624,8 +623,10 @@
 "Usar no agente SSH" = "Use in the SSH agent";
 "Uso" = "Use";
 "assinar para %@" = "sign for %@";
-"entrar como %@ num host não confirmado" = "log in as %@ to an unconfirmed host";
+"host não confirmado: entrar como %@" = "unconfirmed host: log in as %@";
 "entrar em %@ como %@" = "log in to %@ as %@";
-"entrar em %@ como %@ através de %@ (agente encaminhado)" = "log in to %@ as %@ through %@ (forwarded agent)";
+"agente encaminhado através de %@: entrar em %@ como %@" = "forwarded agent through %@: log in to %@ as %@";
+"Depois de um Touch ID, o mesmo programa, no mesmo app, entra no mesmo host sem perguntar até o tempo acabar, a tela travar ou o Mac dormir. Cada entrada assim aparece numa notificação." = "After one Touch ID, the same program, in the same app, logs in to the same host without asking until the time is up, the screen locks or the Mac sleeps. Each such login shows a notification.";
 "github.com ou host:porta" = "github.com or host:port";
 "host desconhecido (%@)" = "unknown host (%@)";
+"O chaveiro no disco era uma cópia mais antiga do que a última que o Chaves gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "The keyring on disk was an older copy than the last one Keys wrote. The keys you had removed were removed again; check each key's SSH agent rules.";

@@ -574,7 +574,6 @@
 "A chave privada guardada não é a desta chave pública. Ela não foi usada." = "La clave privada guardada no es la de esta clave pública. No se usó.";
 
 /* SSH agent */
-"%lld chave(s) de host" = "%lld clave(s) de host";
 "%@ com a chave %@, a pedido de %@" = "%@ con la clave %@, a pedido de %@";
 "%@ não está no known_hosts. Entre nele uma vez com ssh e adicione de novo." = "%@ no está en known_hosts. Entra una vez con ssh y agrégalo de nuevo.";
 "%@ usou %@ para %@, sem perguntar (aprovação lembrada)." = "%@ usó %@ para %@ sin preguntar (aprobación recordada).";
@@ -624,8 +623,10 @@
 "Usar no agente SSH" = "Usar en el agente SSH";
 "Uso" = "Uso";
 "assinar para %@" = "firmar para %@";
-"entrar como %@ num host não confirmado" = "entrar como %@ en un host no confirmado";
+"host não confirmado: entrar como %@" = "host no confirmado: entrar como %@";
 "entrar em %@ como %@" = "entrar en %@ como %@";
-"entrar em %@ como %@ através de %@ (agente encaminhado)" = "entrar en %@ como %@ a través de %@ (agente reenviado)";
+"agente encaminhado através de %@: entrar em %@ como %@" = "agente reenviado a través de %@: entrar en %@ como %@";
+"Depois de um Touch ID, o mesmo programa, no mesmo app, entra no mesmo host sem perguntar até o tempo acabar, a tela travar ou o Mac dormir. Cada entrada assim aparece numa notificação." = "Tras un Touch ID, el mismo programa, en la misma app, entra en el mismo host sin preguntar hasta que se acabe el tiempo, se bloquee la pantalla o el Mac duerma. Cada entrada así aparece en una notificación.";
 "github.com ou host:porta" = "github.com o host:puerto";
 "host desconhecido (%@)" = "host desconocido (%@)";
+"O chaveiro no disco era uma cópia mais antiga do que a última que o Chaves gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "El llavero en el disco era una copia más antigua que la última que guardó Claves. Las claves que habías quitado se quitaron de nuevo; revisa las reglas del agente SSH de cada clave.";

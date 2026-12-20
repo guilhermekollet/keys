@@ -11,10 +11,9 @@ enum AgentMain {
     static func run() -> Never {
         signal(SIGPIPE, SIG_IGN)
         let service = AgentService(source: SystemKeyringSource(), authority: SystemAuthority(), log: AgentLog(url: AgentLog.defaultURL))
-        // `KEYS_AGENT_SOCKET` serves another socket, with `KEYS_VAULT_DIR`, to try the agent
-        // without touching yours.
-        let socket = ProcessInfo.processInfo.environment["KEYS_AGENT_SOCKET"].map { URL(fileURLWithPath: $0) } ?? AgentServer.defaultSocketURL
-        let server = AgentServer(socketURL: socket, service: service)
+        let server = AgentServer(socketURL: socketURL, service: service)
+        // A socket that stops accepting: exit, and launchd starts the agent again.
+        server.onAcceptFailure = { exit(1) }
         do {
             try server.start()
         } catch AgentServer.SetupError.alreadyRunning {
@@ -41,6 +40,26 @@ enum AgentMain {
     }
 }
 
+extension AgentMain {
+    /// In a debug build, `KEYS_AGENT_SOCKET` and `KEYS_VAULT_DIR` point the agent elsewhere, to
+    /// try it without touching yours. The installed app ignores them: anything can set them for
+    /// launchd with `launchctl setenv`.
+    static var socketURL: URL {
+        #if DEBUG
+        if let custom = ProcessInfo.processInfo.environment["KEYS_AGENT_SOCKET"], !custom.isEmpty { return URL(fileURLWithPath: custom) }
+        #endif
+        return AgentServer.defaultSocketURL
+    }
+
+    static var vaultDirectory: URL {
+        #if DEBUG
+        return Vault.directory
+        #else
+        return Vault.defaultDirectory
+        #endif
+    }
+}
+
 enum AgentNotifications {
     static let vaultLocked = "com.guilhermekollet.keys.vault-locked"
 }
@@ -49,12 +68,17 @@ enum AgentNotifications {
 /// Keychain keeps for it.
 struct SystemKeyringSource: AgentKeyringSource {
     func keyring() throws -> (file: KeyringFile, handle: Data)? {
-        let directory = Vault.directory
+        let directory = AgentMain.vaultDirectory
         let url = directory.appendingPathComponent(KeyringFile.fileName)
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let file = try KeyringFile.read(from: url)
         let secrets = DeviceKey(directory: directory, defaultDirectory: Vault.defaultDirectory, items: SystemKeychainItems(), enclave: SystemEnclave(), role: .secrets)
         return (file, try secrets.handle(for: file.recipient))
+    }
+
+    func newestGeneration(of id: UUID) -> Int? {
+        DeviceKey(directory: AgentMain.vaultDirectory, defaultDirectory: Vault.defaultDirectory, items: SystemKeychainItems(), enclave: SystemEnclave(), role: .secrets)
+            .keyringGeneration(of: id)
     }
 
     func knownHosts() -> String {

@@ -55,6 +55,9 @@ final class FakeKeyringSource: AgentKeyringSource, @unchecked Sendable {
     }
 
     func knownHosts() -> String { knownHostsText }
+
+    var newest: Int?
+    func newestGeneration(of id: UUID) -> Int? { lock.withLock { newest } }
 }
 
 /// A clock the tests move: the wall clock, and the uptime, which stands still while a Mac sleeps.
@@ -129,6 +132,13 @@ final class AgentBench: @unchecked Sendable {
         let clock = clock
         service = AgentService(source: source, authority: authority, log: log, clock: { clock.now })
         server = AgentServer(socketURL: folder.appendingPathComponent("s/agent.sock"), service: service)
+        // Wherever the tests run, they run in "Bench": a remembered approval needs an app.
+        server.describe = { peer in
+            guard var client = peer.client() else { return nil }
+            client.responsible = "Bench"
+            client.responsibleIdentity = "TEST/bench"
+            return client
+        }
         try server.start()
     }
 

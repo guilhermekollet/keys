@@ -11,8 +11,17 @@ struct AgentClient: Sendable, Equatable {
     /// Who signed it and its code directory hash: with the path, what "the same program" means.
     var signingID: String?
     var cdhash: Data?
-    /// The app the program runs under, when there is one ("Terminal"), for the prompt.
+    /// Whether the running code matched its signed file. Approvals are only ever reused for a
+    /// program that does.
+    var validated = true
+    /// Signed by Apple (`/usr/bin/ssh`): the prompt names it; any other is shown by its path,
+    /// since any program can be called `ssh`.
+    var isApple = false
+    /// The app macOS holds responsible for it ("Terminal"), when that app's signature checks
+    /// out: its name for the prompt, and its signer and identifier, which a remembered approval
+    /// is tied to.
     var responsible: String?
+    var responsibleIdentity: String?
     /// The process that started it (a `git`, say), as pid and start time, so a reused pid is
     /// never the same parent.
     var parent: String
@@ -27,10 +36,32 @@ struct AgentClient: Sendable, Equatable {
         "\(path)|\(signingID ?? "-")|\(cdhash?.base64EncodedString() ?? "-")"
     }
 
-    /// "ssh (Terminal)", "ssh-keygen".
+    /// Whether its parent is known: orphans and launchd's children all share pid 1.
+    var hasKnownParent: Bool {
+        parent != "-" && !parent.hasPrefix("1@") && !parent.hasPrefix("0@")
+    }
+
+    /// "ssh (Terminal)", or "/opt/homebrew/bin/ssh (Terminal)" for a program Apple didn't sign.
     var displayName: String {
-        guard let responsible, responsible != name else { return name }
-        return "\(name) (\(responsible))"
+        let program = isApple ? name : PromptText.clean((path as NSString).abbreviatingWithTildeInPath, limit: 96)
+        guard let responsible = responsible.map({ PromptText.clean($0) }), responsible != program else { return program }
+        return "\(program) (\(responsible))"
+    }
+}
+
+/// Text from outside (key and host names, the program's path) made safe for the prompt: no
+/// line breaks, control or direction characters that could push the rest out of view or turn
+/// it around, and a length limit.
+enum PromptText {
+    static func clean(_ text: String, limit: Int = 64) -> String {
+        let kept = text.unicodeScalars.map { scalar -> Character in
+            switch scalar.properties.generalCategory {
+            case .control, .format, .lineSeparator, .paragraphSeparator, .unassigned, .privateUse, .surrogate: " "
+            default: Character(scalar)
+            }
+        }
+        let single = String(kept).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return single.count > limit ? String(single.prefix(limit - 1)) + "…" : single
     }
 }
 
@@ -58,6 +89,9 @@ final class AgentApproval: @unchecked Sendable {
 /// key added or a rule changed in the app applies at once.
 protocol AgentKeyringSource: Sendable {
     func keyring() throws -> (file: KeyringFile, handle: Data)?
+    /// The newest generation of keyring `id` the app recorded, so an older copy put in its
+    /// place (from Backups, say) is refused although its MAC checks out.
+    func newestGeneration(of id: UUID) -> Int?
     /// The text of the `known_hosts` files, to name hosts.
     func knownHosts() -> String
 }
@@ -86,23 +120,56 @@ actor AgentService {
     /// How long a declined request is refused without asking again.
     static let declinedPause: TimeInterval = 10
 
-    private struct Remembered {
-        let approval: AgentApproval
-        let until: Date
+    /// A moment, by both clocks: the wall clock can be set back, and the uptime stands still
+    /// while the Mac sleeps.
+    private struct Moment {
         let date: Date
         let uptime: TimeInterval
     }
 
-    private struct Burst {
+    private struct Remembered {
         let approval: AgentApproval
-        let started: Date
-        var last: Date
+        let until: Date
+        let at: Moment
     }
 
-    private var remembered: [String: Remembered] = [:]
-    private var bursts: [String: Burst] = [:]
-    private var pending: [String: Task<AgentApproval, Error>] = [:]
-    private var declined: [String: Date] = [:]
+    private struct Burst {
+        let approval: AgentApproval
+        let started: Moment
+        var last: Moment
+        var uses = 1
+    }
+
+    /// What identical requests share. Typed, so no field can run into the next.
+    private struct RequestKey: Hashable {
+        let entry: UUID
+        let purpose: String
+        let user: String?
+        let hosts: [String]
+        let client: String
+        let parent: String
+    }
+
+    /// What a remembered login is tied to: the key, the account, the host, the program and the
+    /// app it runs in.
+    private struct RememberKey: Hashable {
+        let entry: UUID
+        let user: String
+        let hosts: [String]
+        let client: String
+        let app: String
+    }
+
+    /// How many signatures one burst may give.
+    static let burstUses = 32
+
+    private var remembered: [RememberKey: Remembered] = [:]
+    private var bursts: [RequestKey: Burst] = [:]
+    private var pending: [RequestKey: Task<AgentApproval, Error>] = [:]
+    private var declined: [RequestKey: Moment] = [:]
+    /// Goes up with every `forget`, so an approval given while the screen was being locked is
+    /// not kept afterwards.
+    private var era = 0
 
     // MARK: Listing
 
@@ -121,10 +188,12 @@ actor AgentService {
     func sign(key blob: Data, data: Data, flags: UInt32, on connection: AgentConnection, for client: AgentClient,
               stillValid: @Sendable () -> Bool = { true }) async -> Data? {
         var record = AgentLog.Record(client: client)
+        prune()
         do {
             guard client.sameSession else { throw AgentRefusal.otherSessionClient }
             guard stillValid() else { throw AgentRefusal.unknownClient }
             guard let (file, handle) = try? source.keyring() else { throw AgentRefusal.keyringUnavailable }
+            if let newest = source.newestGeneration(of: file.id), (file.generation ?? 0) < newest { throw AgentRefusal.olderKeyring }
             guard let entry = file.entries.first(where: { $0.sshPublicKey?.blob == blob }), let key = entry.sshPublicKey else {
                 throw AgentRefusal.notOffered
             }
@@ -135,49 +204,65 @@ actor AgentService {
             let place = describe(ask, rules: rules, client: client)
             record.purpose = place.purpose
             record.hosts = place.hosts
-            let reason = prompt(for: ask, keyName: entry.name, place: place.text, client: client)
+            let reason = localized("\(place.text) com a chave \(PromptText.clean(entry.name)), a pedido de \(client.displayName)")
 
-            let group = "\(entry.id)|\(place.purpose)|\(place.hosts.joined(separator: ","))|\(client.identity)|\(client.parent)"
-            let rememberKey = "\(entry.id)|\(place.hosts.joined(separator: ","))|\(client.identity)|\(client.responsible ?? "-")"
+            // Only a login to a host `ssh` confirmed, or a file signature, from a program whose
+            // code checked out and whose parent is known, ever shares an approval: a forwarded
+            // request comes from another machine, and an unconfirmed one names no host.
+            let confirmed: Bool
+            switch ask.destination {
+            case .host?, nil: confirmed = true
+            case .forwarded?, .unconfirmed?: confirmed = false
+            }
+            let shares = confirmed && client.validated && client.hasKnownParent
+            let requestKey = RequestKey(entry: entry.id, purpose: place.purpose, user: place.user, hosts: place.hosts,
+                                        client: client.identity, parent: client.parent)
+            let rememberKey = client.responsibleIdentity.map { app in
+                RememberKey(entry: entry.id, user: place.user ?? "", hosts: place.hosts, client: client.identity, app: app)
+            }
+            let remembers = ask.rememberable && client.validated && rememberKey != nil
 
-            var silent = false
+            var decision = "signed"
             var approval: AgentApproval?
-            if ask.rememberable, let kept = takeRemembered(rememberKey) {
+            if remembers, let rememberKey, let kept = takeRemembered(rememberKey) {
                 approval = kept
-                silent = true
-            } else if let burst = takeBurst(group) {
+                decision = "signed-remembered"
+            } else if shares, let burst = takeBurst(requestKey) {
                 approval = burst
+                decision = "signed-burst"
             }
 
             let signature: Data
             if let approval, let signed = try? open(file, handle: handle, entry: entry, data: data, flags: flags, approval: approval) {
                 signature = signed
             } else {
-                silent = false
-                if let at = declined[group], clock().date.timeIntervalSince(at) < Self.declinedPause { throw AgentRefusal.recentlyDeclined }
+                decision = "signed"
+                if let at = declined[requestKey], elapsed(since: at) < Self.declinedPause { throw AgentRefusal.recentlyDeclined }
+                let eraAsked = era
                 let fresh: AgentApproval
                 do {
-                    fresh = try await approve(reason, group: group)
+                    fresh = try await approve(reason, key: shares ? requestKey : nil)
                 } catch {
-                    declined[group] = clock().date
+                    declined[requestKey] = now()
                     throw AgentRefusal.declined
                 }
                 // Checked again: the program may have changed while the person was asked.
                 guard stillValid() else { throw AgentRefusal.unknownClient }
                 signature = try open(file, handle: handle, entry: entry, data: data, flags: flags, approval: fresh)
-                let now = clock()
-                bursts[group] = Burst(approval: fresh, started: now.date, last: now.date)
-                if ask.rememberable, await authority.canNotify() {
+                if shares, era == eraAsked {
+                    bursts[requestKey] = Burst(approval: fresh, started: now(), last: now())
+                }
+                if remembers, let rememberKey, await authority.canNotify(), era == eraAsked {
+                    let at = now()
                     remembered[rememberKey] = Remembered(
-                        approval: fresh, until: now.date.addingTimeInterval(TimeInterval(rules.rememberMinutes * 60)),
-                        date: now.date, uptime: now.uptime
+                        approval: fresh, until: at.date.addingTimeInterval(TimeInterval(rules.rememberMinutes * 60)), at: at
                     )
                 }
             }
-            if silent {
-                await authority.notifySilentSignature(localized("\(client.displayName) usou \(entry.name) para \(place.text), sem perguntar (aprovação lembrada)."))
+            if decision == "signed-remembered" {
+                await authority.notifySilentSignature(localized("\(client.displayName) usou \(PromptText.clean(entry.name)) para \(place.text), sem perguntar (aprovação lembrada)."))
             }
-            record.decision = silent ? "signed-remembered" : "signed"
+            record.decision = decision
             log?.append(record)
             return signature
         } catch {
@@ -188,13 +273,15 @@ actor AgentService {
         }
     }
 
-    /// Asks once for identical requests made while the first is being asked about.
-    private func approve(_ reason: String, group: String) async throws -> AgentApproval {
-        if let waiting = pending[group] { return try await waiting.value }
+    /// Asks the person. Identical requests made while the first is being asked about share its
+    /// answer, when `key` is given.
+    private func approve(_ reason: String, key: RequestKey?) async throws -> AgentApproval {
+        guard let key else { return try await authority.approve(reason: reason) }
+        if let waiting = pending[key] { return try await waiting.value }
         let authority = authority
         let task = Task { try await authority.approve(reason: reason) }
-        pending[group] = task
-        defer { pending[group] = nil }
+        pending[key] = task
+        defer { pending[key] = nil }
         return try await task.value
     }
 
@@ -221,32 +308,56 @@ actor AgentService {
         }
     }
 
-    private func takeRemembered(_ key: String) -> AgentApproval? {
-        guard let kept = remembered[key] else { return nil }
+    private func now() -> Moment {
         let now = clock()
+        return Moment(date: now.date, uptime: now.uptime)
+    }
+
+    /// Time since `moment`, by whichever clock moved more; endless when the wall clock went
+    /// back, so a clock set back never stretches a window.
+    private func elapsed(since moment: Moment) -> TimeInterval {
+        let now = now()
+        let wall = now.date.timeIntervalSince(moment.date)
+        let up = now.uptime - moment.uptime
+        guard wall >= 0, up >= 0 else { return .infinity }
+        return max(wall, up)
+    }
+
+    private func takeRemembered(_ key: RememberKey) -> AgentApproval? {
+        guard let kept = remembered[key] else { return nil }
+        let now = now()
         // A Mac that slept since forgets: the wall clock moved further than the uptime did.
-        let slept = abs(now.date.timeIntervalSince(kept.date) - (now.uptime - kept.uptime)) > 5
-        guard now.date < kept.until, !slept else {
+        let slept = abs(now.date.timeIntervalSince(kept.at.date) - (now.uptime - kept.at.uptime)) > 5
+        guard now.date < kept.until, now.date >= kept.at.date, !slept else {
             remembered[key] = nil
             return nil
         }
         return kept.approval
     }
 
-    private func takeBurst(_ group: String) -> AgentApproval? {
-        guard var burst = bursts[group] else { return nil }
-        let now = clock().date
-        guard now.timeIntervalSince(burst.last) < Self.burstGap, now.timeIntervalSince(burst.started) < Self.burstLimit else {
-            bursts[group] = nil
+    private func takeBurst(_ key: RequestKey) -> AgentApproval? {
+        guard var burst = bursts[key] else { return nil }
+        guard elapsed(since: burst.last) < Self.burstGap, elapsed(since: burst.started) < Self.burstLimit, burst.uses < Self.burstUses else {
+            bursts[key] = nil
             return nil
         }
-        burst.last = now
-        bursts[group] = burst
+        burst.last = now()
+        burst.uses += 1
+        bursts[key] = burst
         return burst.approval
+    }
+
+    /// Drops what can no longer apply.
+    private func prune() {
+        bursts = bursts.filter { elapsed(since: $0.value.last) < Self.burstGap && elapsed(since: $0.value.started) < Self.burstLimit }
+        declined = declined.filter { elapsed(since: $0.value) < Self.declinedPause }
+        let date = now().date
+        remembered = remembered.filter { date < $0.value.until }
     }
 
     /// Forgets every approval: on locking the vault, locking the screen and sleeping.
     func forget() {
+        era += 1
         remembered = [:]
         bursts = [:]
     }
@@ -254,42 +365,40 @@ actor AgentService {
     // MARK: Words
 
     private struct Place {
-        /// "entrar em github.com", "assinar para git".
+        /// "entrar em github.com como git", "assinar para git". Warnings come first, so a small
+        /// window shows them.
         let text: String
         let purpose: String
+        let user: String?
         let hosts: [String]
     }
 
     private func describe(_ ask: AgentPolicy.Ask, rules: AgentKeyRules, client: AgentClient) -> Place {
         switch ask.purpose {
         case .fileSignature(let namespace):
-            return Place(text: localized("assinar para \(namespace)"), purpose: "file:\(namespace)", hosts: [])
+            return Place(text: localized("assinar para \(namespace)"), purpose: "file:\(namespace)", user: nil, hosts: [])
         case .login(let login):
             switch ask.destination {
             case .host(let host)?:
                 let name = hostName(host, rules: rules, client: client)
-                return Place(text: localized("entrar em \(name) como \(login.user)"), purpose: "login", hosts: [host.fingerprint])
+                return Place(text: localized("entrar em \(name) como \(login.user)"), purpose: "login", user: login.user, hosts: [host.fingerprint])
             case .forwarded(let through, let host)?:
                 let names = through.map { hostName($0, rules: rules, client: client) }.joined(separator: ", ")
                 let name = hostName(host, rules: rules, client: client)
                 return Place(
-                    text: localized("entrar em \(name) como \(login.user) através de \(names) (agente encaminhado)"),
-                    purpose: "forwarded", hosts: (through + [host]).map(\.fingerprint)
+                    text: localized("agente encaminhado através de \(names): entrar em \(name) como \(login.user)"),
+                    purpose: "forwarded", user: login.user, hosts: (through + [host]).map(\.fingerprint)
                 )
             case .unconfirmed?, nil:
-                return Place(text: localized("entrar como \(login.user) num host não confirmado"), purpose: "login-unconfirmed", hosts: [])
+                return Place(text: localized("host não confirmado: entrar como \(login.user)"), purpose: "login-unconfirmed", user: login.user, hosts: [])
             }
         }
     }
 
     private func hostName(_ host: SSHPublicKey, rules: AgentKeyRules, client: AgentClient) -> String {
-        if let listed = rules.host(with: host) { return listed.name }
-        if let known = KnownHosts.names(for: host, in: source.knownHosts(), hints: client.hints).first { return known }
+        // The rules' own name first: known_hosts can be written by any program of the user's.
+        if let listed = rules.host(with: host) { return PromptText.clean(listed.name) }
+        if let known = KnownHosts.names(for: host, in: source.knownHosts(), hints: client.hints).first { return PromptText.clean(known) }
         return localized("host desconhecido (\(host.fingerprint))")
-    }
-
-    /// The text macOS shows after "Chaves is trying to…".
-    private func prompt(for ask: AgentPolicy.Ask, keyName: String, place: String, client: AgentClient) -> String {
-        localized("\(place) com a chave \(keyName), a pedido de \(client.displayName)")
     }
 }

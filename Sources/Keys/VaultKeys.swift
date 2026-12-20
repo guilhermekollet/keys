@@ -118,12 +118,16 @@ extension Vault {
         var updated = updated
         try VaultFile.withFolderLocked(directory) {
             let manager = FileManager.default
+            var floor = secretsDeviceKey.keyringGeneration(of: updated.id) ?? 0
             if manager.fileExists(atPath: keyringURL.path) {
                 let onDisk = try KeyringFile.read(from: keyringURL)
                 try updated.takeIn(onDisk, except: removedKeyIDs)
+                if onDisk.id == updated.id { floor = max(floor, onDisk.generation ?? 0) }
                 backUpKeyringOnce()
             }
+            updated.advanceGeneration(past: floor)
             try updated.file.write(to: keyringURL)
+            secretsDeviceKey.recordKeyringGeneration(updated.file.generation ?? 0, of: updated.id)
         }
         keyring = updated
         if keyringBinding != updated.file.binding {
@@ -148,6 +152,20 @@ extension Vault {
         } catch {
             // A missing copy must not stop the keyring from being written.
         }
+    }
+
+    /// An older copy of the keyring put back in place (from Backups, say) still opens: its MAC
+    /// checks out. Keys removed since are dropped at once, and the person is told, since the SSH
+    /// agent's rules in it are the older ones too.
+    func dropWhatAnOlderKeyringBroughtBack() {
+        guard var updated = keyring, let newest = secretsDeviceKey.keyringGeneration(of: updated.id),
+              (updated.file.generation ?? 0) < newest else { return }
+        keyringProblem = KeyringError.olderCopy.localizedDescription
+        let inUse = Set(projects.flatMap(\.keys).map(\.id))
+        let stale = Set(updated.entries.map(\.id)).subtracting(inUse)
+        removedKeyIDs.formUnion(stale)
+        updated.remove(stale)
+        try? storeKeyring(updated)
     }
 
     /// Removes from the keyring the private halves of keys removed in this session and still gone.

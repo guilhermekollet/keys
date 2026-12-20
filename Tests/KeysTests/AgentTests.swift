@@ -137,10 +137,13 @@ struct AgentTests {
             #expect(connection.bind(target, session: session))
             #expect(connection.list() == ["Deploy"])
             #expect(connection.login(key, session: session) != nil)
-            bench.clock.advance(60)
+            // Seconds apart, from the same `ssh`: a forwarded request comes from another
+            // machine, so it never shares an approval.
+            bench.clock.advance(2)
         }
         #expect(bench.authority.reasons.count == 2)
-        #expect(bench.authority.reasons.allSatisfy { $0.contains("através de jump.example.com") })
+        // The warning comes first, where a small window shows it.
+        #expect(bench.authority.reasons.allSatisfy { $0.hasPrefix("agente encaminhado através de jump.example.com: entrar em target.example.com") })
     }
 
     @Test func aKeyRenamedInTheFileIsRefusedAfterApproval() throws {
@@ -174,9 +177,76 @@ struct AgentTests {
             #expect(try bench.connect().sign(key, data) != nil)
         }
         #expect(bench.authority.reasons.count == 1)
+        #expect(bench.records.filter { $0.decision == "signed-burst" }.count >= 3)
         bench.clock.advance(11)
         #expect(try bench.connect().sign(key, data) != nil)
         #expect(bench.authority.reasons.count == 2)
+        // A clock set back doesn't stretch the window.
+        bench.clock.advance(-30)
+        #expect(try bench.connect().sign(key, data) != nil)
+        #expect(bench.authority.reasons.count == 3)
+    }
+
+    @Test func anOlderCopyOfTheKeyringIsRefused() throws {
+        let bench = try AgentBench()
+        defer { bench.dispose() }
+        let key = try bench.addKey("Assinatura", usage: .files)
+        #expect(try bench.connect().sign(key, gitSignatureData()) != nil)
+        // The app recorded a newer keyring than the one on disk: a copy from Backups put back.
+        bench.source.newest = 1
+        #expect(try bench.connect().sign(key, gitSignatureData()) == nil)
+        #expect(bench.authority.reasons.count == 1)
+        #expect(bench.records.last?.refusal == "olderKeyring")
+    }
+
+    @Test func namesInThePromptCantHideTheRest() throws {
+        let bench = try AgentBench()
+        defer { bench.dispose() }
+        let key = try bench.addKey("GitHub\n\n\n\n\u{202E}lacol", usage: .files)
+        #expect(try bench.connect().sign(key, gitSignatureData()) != nil)
+        let reason = bench.authority.reasons.first ?? ""
+        #expect(!reason.contains("\n") && !reason.unicodeScalars.contains("\u{202E}"))
+        #expect(reason.hasPrefix("assinar para git com a chave GitHub lacol, a pedido de"))
+    }
+
+    @Test func aLockDuringTheQuestionKeepsNothing() async throws {
+        let bench = try AgentBench()
+        defer { bench.dispose() }
+        let github = BenchHost(name: "github.com")
+        let key = try bench.addKey("GitHub pessoal", rememberMinutes: 15)
+        bench.authority.delay = .milliseconds(400)
+        func login() throws -> Bool {
+            let session = newSession()
+            let connection = try bench.connect()
+            _ = connection.bind(github, session: session)
+            return connection.login(key, session: session) != nil
+        }
+        async let first = Task.detached { try login() }.value
+        try await Task.sleep(for: .milliseconds(150))
+        await bench.forget()
+        #expect(try await first)
+        bench.authority.delay = .zero
+        #expect(try login())
+        #expect(bench.authority.reasons.count == 2)
+    }
+
+    @Test func aRememberedLoginNeedsAnAppMacOSVouchesFor() throws {
+        let bench = try AgentBench()
+        defer { bench.dispose() }
+        // A program with no app behind it whose signature checks out: launched by launchd, or
+        // from a folder merely named like an app.
+        bench.server.describe = { peer in peer.client().map { var client = $0; client.responsible = nil; client.responsibleIdentity = nil; return client } }
+        let github = BenchHost(name: "github.com")
+        let key = try bench.addKey("GitHub pessoal", rememberMinutes: 15)
+        for _ in 0 ..< 2 {
+            let session = newSession()
+            let connection = try bench.connect()
+            _ = connection.bind(github, session: session)
+            #expect(connection.login(key, session: session) != nil)
+            bench.clock.advance(30)
+        }
+        #expect(bench.authority.reasons.count == 2)
+        #expect(bench.authority.notifications.isEmpty)
     }
 
     @Test func aDeclinedRequestIsNotAskedAgainAtOnce() throws {
@@ -242,13 +312,13 @@ struct AgentTests {
             bench.clock.advance(30)
         }
         bench.authority.notificationsAllowed = true
-        // No session-bind: the host is unconfirmed, never remembered.
+        // No session-bind: the host is unconfirmed, never remembered nor shared, even seconds apart.
         for _ in 0 ..< 2 {
             #expect(try bench.connect().login(key, session: newSession()) != nil)
-            bench.clock.advance(30)
+            bench.clock.advance(2)
         }
         #expect(bench.authority.reasons.count == 4)
-        #expect(bench.authority.reasons.last?.contains("host não confirmado") == true)
+        #expect(bench.authority.reasons.last?.hasPrefix("host não confirmado: entrar como git") == true)
     }
 
     @Test func malformedAndHugeMessagesCloseTheConnection() throws {

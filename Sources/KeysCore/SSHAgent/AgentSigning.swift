@@ -5,8 +5,9 @@ extension SSHPrivateKey {
     /// used), the other kinds by their own.
     public func agentSignature(for data: Data, flags: UInt32) throws -> Data {
         guard algorithm == .rsa else { return try sign(data) }
-        if flags & AgentMessage.rsaSHA512 != 0 { return try sign(data) }
+        // With both flags, SHA-256, as OpenSSH's own agent picks.
         if flags & AgentMessage.rsaSHA256 != 0 { return try sign(data, rsaSHA256: true) }
+        if flags & AgentMessage.rsaSHA512 != 0 { return try sign(data) }
         throw AgentRefusal.sha1
     }
 }

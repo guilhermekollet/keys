@@ -129,6 +129,33 @@ struct KeyringTests {
         #expect(!ids.contains(gone.id))
     }
 
+    @Test func anOlderCopyOfTheKeyringPutBackBringsNothingBack() async throws {
+        let mac = FakeMac()
+        defer { mac.dispose() }
+        let (vault, project) = mac.vaultWithProject()
+        let kept = try importKey(try sshKeyFile().text, into: vault, project: project, name: "kept")
+        let gone = try importKey(try sshKeyFile().text, into: vault, project: project, name: "gone")
+        let older = try mac.keyringFile()
+        vault.projects[vault.projects.firstIndex { $0.id == project }!].keys.removeAll { $0.id == gone.id }
+        vault.lock()
+        let current = try mac.keyringFile()
+        #expect((current.generation ?? 0) > (older.generation ?? 0))
+        // The Keychain keeps the newest generation, which the SSH agent checks too.
+        #expect(vault.secretsDeviceKey.keyringGeneration(of: current.id) == current.generation)
+
+        // The older copy, from Backups say, is put back in place: its MAC still checks out.
+        try mac.writeKeyring(older)
+        await vault.unlock()
+        #expect(vault.keyringProblem == KeyringError.olderCopy.localizedDescription)
+        var ids = Set(try mac.keyringFile().entries.map(\.id))
+        #expect(ids.contains(kept.id) && !ids.contains(gone.id))
+        _ = try importKey(try sshKeyFile().text, into: vault, project: project, name: "new")
+        ids = Set(try mac.keyringFile().entries.map(\.id))
+        #expect(ids.contains(kept.id) && !ids.contains(gone.id))
+        #expect((try mac.keyringFile().generation ?? 0) > (current.generation ?? 0))
+        vault.lock()
+    }
+
     @Test func renamingAKeyRenamesItInTheKeyring() async throws {
         let mac = FakeMac()
         defer { mac.dispose() }

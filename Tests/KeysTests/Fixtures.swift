@@ -729,6 +729,14 @@ final class FakeKeychain: KeychainItems {
         return (errSecSuccess, data)
     }
 
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus {
+        let name = name(query)
+        guard items[name] != nil else { return errSecItemNotFound }
+        guard let data = attributes[kSecValueData as String] as? Data else { return errSecParam }
+        items[name] = data
+        return errSecSuccess
+    }
+
     func add(_ item: [String: Any]) -> OSStatus {
         let name = name(item)
         if refusesNewItems { return errSecInteractionNotAllowed }
