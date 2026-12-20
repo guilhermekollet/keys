@@ -42,6 +42,17 @@ struct KeyringFile: Codable, Equatable {
         /// The private key's sealed form, or the Secure Enclave key's handle, sealed.
         var sealed: Data
         var createdAt: Date
+        /// How the SSH agent may use the key; nil for the defaults. Covered by the MAC, so the
+        /// agent can trust it once the keyring is open.
+        var agent: AgentKeyRules?
+
+        var agentRules: AgentKeyRules { agent ?? AgentKeyRules() }
+
+        /// The SSH public key, for an SSH key whose private half is here.
+        var sshPublicKey: SSHPublicKey? {
+            guard kind == .ssh, storage != .publicOnly else { return nil }
+            return try? SSHPublicKey.parse(line: publicText).key
+        }
     }
 
     /// What wraps the secrets key authenticates.
@@ -160,6 +171,12 @@ struct Keyring {
         guard entry.kind == item.kind, entry.storage == item.storage, entry.publicText == item.publicText else {
             throw KeyringError.mismatchedKey
         }
+        return try secret(of: entry)
+    }
+
+    /// The secret of one of this keyring's entries, as the SSH agent uses it.
+    func secret(of entry: KeyringFile.Entry) throws -> Data {
+        guard file.entries.contains(entry) else { throw KeyringError.missingKey }
         do {
             return try ChaChaPoly.open(ChaChaPoly.SealedBox(combined: entry.sealed), using: derived("seal"), authenticating: entryAAD(entry))
         } catch {
@@ -183,6 +200,15 @@ struct Keyring {
     mutating func rename(_ id: UUID, to name: String) {
         guard let index = file.entries.firstIndex(where: { $0.id == id }), file.entries[index].name != name else { return }
         file.entries[index].name = name
+        file.mac = computeMAC()
+    }
+
+    /// Sets how the SSH agent may use a key.
+    mutating func setAgentRules(_ rules: AgentKeyRules, for id: UUID) {
+        guard let index = file.entries.firstIndex(where: { $0.id == id }) else { return }
+        let stored: AgentKeyRules? = rules == AgentKeyRules() ? nil : rules
+        guard file.entries[index].agent != stored else { return }
+        file.entries[index].agent = stored
         file.mac = computeMAC()
     }
 

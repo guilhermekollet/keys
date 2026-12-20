@@ -171,6 +171,20 @@ extension Vault {
         try? storeKeyring(updated)
     }
 
+    // MARK: The SSH agent
+
+    /// How the SSH agent may use `key`, as the keyring has it.
+    func agentRules(for key: KeyItem) -> AgentKeyRules {
+        keyring?.entries.first { $0.id == key.id }?.agentRules ?? AgentKeyRules()
+    }
+
+    func setAgentRules(_ rules: AgentKeyRules, for key: KeyItem) throws {
+        guard state == .unlocked, !isSample, var updated = keyring, updated.holds(key) else { throw KeyringError.unavailable }
+        updated.setAgentRules(rules, for: key.id)
+        guard updated.file != keyring?.file else { return }
+        try storeKeyring(updated)
+    }
+
     // MARK: Adding
 
     /// Adds `imported` to the project `projectID`, its private half sealed in the keyring first.

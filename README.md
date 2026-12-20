@@ -74,6 +74,22 @@ pointing down. The name follows the Mac's language, in the app and in Finder, th
   notes.
 - A password generator without look-alike characters or quotes that break shells and `.env` files.
 
+**SSH keys and the SSH agent**
+- Keep SSH, age and PGP keys and certificates in a project. The private half never enters the
+  vault: it is sealed in a keyring next to it, or born in the Secure Enclave and never leaves it.
+- **An SSH agent**, turned on in **Ajustes › Agente SSH** (Settings › SSH agent): `ssh`, `git` and
+  `scp` ask Keys for each signature, with no private key file in `~/.ssh`. The system's Touch ID
+  window says which key, which host and which program asked. It works with the vault locked: the
+  agent opens only the keyring, never the vault.
+- It signs only what it understands, a login to a host `ssh` confirmed or a file signature
+  (`git` commits): any other data is refused. Keys can't be added to it, removed or locked.
+- Rules per key: log in, sign commits, or both; ask every time or remember a login for 1, 5 or 15
+  minutes; any host or only listed ones (by their host keys); forwarding with `ssh -A` refused
+  unless allowed for listed hosts, asking each time. Every request is recorded in
+  `~/Library/Logs/Keys/agent.log`, without keys or the data signed.
+- One button writes `~/.ssh/keys.conf` and an `Include` line at the top of `~/.ssh/config`; an
+  option sets `SSH_AUTH_SOCK` for apps and Git signing.
+
 **Everyday details**
 - Search everything with the magnifying glass beside the sidebar button, or ⌘F: the field slides
   down at the top of the sidebar and looks at names, context, tags, links, variable names and
@@ -140,6 +156,23 @@ Creating a vault, or importing one, never writes over a `vault.keys` that is alr
 Don't delete the Keychain items named "Keys": without its item, a vault and its automatic copies
 can't be opened. Vaults from versions that kept a single item (account `device-key`) keep using
 it, with nothing to migrate.
+
+### The SSH agent
+
+The agent is Keys' own executable started with `--agent` by a login item (`SMAppService`), so the
+Keychain lets it read the keyring's key just as it lets the app. It listens on
+`~/.keys/agent.sock`, in a folder only you can open, and refuses connections from other login
+sessions. The program asking is identified by the kernel's audit token, which tells a reused pid or
+a program that ran another one after connecting from the one that connected.
+
+Before anything is asked, the rules decide: a host outside a key's list, a forwarded connection,
+or data that is neither a login nor a file signature is refused without a prompt. A login must be
+for the session `ssh` bound the connection to (OpenSSH's `session-bind@openssh.com`, whose host
+signature is checked). After Touch ID the keyring's MAC is checked before signing, so a name or a
+rule changed in the file is caught. Identical requests from the same parent (a `git` fetching
+submodules, a rebase signing commits) share one approval while they keep coming, within two
+minutes. A remembered approval is forgotten when the vault or the screen locks and when the Mac
+sleeps, and each signature given without asking shows a notification.
 
 ### Moving to another Mac
 
@@ -242,6 +275,8 @@ Sources/Keys/
   CredentialsTab.swift     Accesses, their editor and the password generator
   MenuBarPanel.swift       Quick search from the menu bar
   SettingsView.swift       Settings
+  Agent/                   The SSH agent: its socket, the program asking, approvals, setup and settings
+  main.swift               Starts the app, or the SSH agent with --agent
   TitlebarAccessory.swift  Places the sidebar button beside the window's controls
   Theme.swift              Colors, the key mark and the shared controls (pills, cards, tabs)
   SampleVault.swift        The made-up vault behind --sample

@@ -26,6 +26,9 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 # The interface's translations, where macOS and `Interface` look for them (see Localization.swift).
 cp -R Sources/Keys/Resources/*.lproj "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/"
+# The SSH agent's login item (see AgentSetup), which SMAppService looks for here.
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+cp Resources/com.guilhermekollet.keys.agent.plist "$APP/Contents/Library/LaunchAgents/"
 if [[ -n "${KEYS_VERSION:-}" ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $KEYS_VERSION" "$APP/Contents/Info.plist"
 fi

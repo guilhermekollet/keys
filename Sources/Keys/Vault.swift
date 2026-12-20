@@ -105,14 +105,14 @@ final class Vault: ObservableObject {
 
     /// `KEYS_VAULT_DIR` points the app at another folder, to try things without touching your
     /// vault. Its keys are kept apart too (see DeviceKey).
-    static var directory: URL {
+    nonisolated static var directory: URL {
         if let custom = ProcessInfo.processInfo.environment["KEYS_VAULT_DIR"], !custom.isEmpty {
             return URL(fileURLWithPath: (custom as NSString).expandingTildeInPath)
         }
         return defaultDirectory
     }
 
-    static var defaultDirectory: URL {
+    nonisolated static var defaultDirectory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Keys")
     }
 
@@ -326,6 +326,10 @@ final class Vault: ObservableObject {
 
     /// Forgets the key and the contents, whatever became of them.
     private func close() {
+        // The SSH agent forgets the approvals it was remembering (see AgentMain).
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(AgentNotifications.vaultLocked), object: nil, userInfo: nil, deliverImmediately: true
+        )
         pendingSave?.cancel()
         pendingSave = nil
         autoLock.stop()

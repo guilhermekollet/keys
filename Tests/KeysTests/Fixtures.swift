@@ -177,7 +177,8 @@ func formatSpecifiers(_ text: String) -> [String] {
 /// The key of every `localized("…")` in Sources/Keys, the way `String.LocalizationValue` builds
 /// it, except that interpolations become `%@` whatever their type (the source doesn't say).
 func localizedKeysInSources() -> [String] {
-    let files = (try? FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)) ?? []
+    // Subfolders too (Agent/).
+    let files = (FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
     var keys: [String] = []
     for file in files where file.pathExtension == "swift" {
         let text = Array((try? String(contentsOf: file, encoding: .utf8)) ?? "")

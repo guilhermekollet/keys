@@ -77,6 +77,10 @@ enum Snapshot {
         )
         await draw(SettingsView().environmentObject(vault), size: nil, to: folder, name: "settings")
         await draw(SettingsView(tab: .archived).environmentObject(vault), size: nil, to: folder, name: "settings-archived")
+        await draw(SettingsView(tab: .agent).environmentObject(vault), size: nil, to: folder, name: "settings-agent")
+        if let key = vault.allKeys.map(\.key).first(where: { $0.kind == .ssh }) {
+            await draw(AgentRulesCard(key: key).frame(width: 516).padding(22).keysSurface().environmentObject(vault), size: nil, to: folder, name: "key-agent-rules")
+        }
         await draw(MenuBarPanel().environmentObject(vault), size: nil, to: folder, name: "panel")
         await draw(MenuBarPanel(query: "aurora prod").environmentObject(vault), size: nil, to: folder, name: "panel-search")
         await draw(MenuBarPanel(project: vault.projects.first?.id).environmentObject(vault), size: nil, to: folder, name: "panel-project")
