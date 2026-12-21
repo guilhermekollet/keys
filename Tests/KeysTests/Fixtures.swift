@@ -807,8 +807,11 @@ final class FakeMac {
 
     func url(_ folder: Folder) -> URL { root.appendingPathComponent(folder.rawValue) }
 
-    /// The app launched on `folder`.
+    /// The app launched on `folder`. With the app's default settings registered, as KeysApp does:
+    /// unset, the unlock would last 0 minutes, and the first auto-lock check (every 15 s) would
+    /// lock a vault in the middle of a test on a slow Mac.
     func launch(_ folder: Folder = .standard) -> Vault {
+        Preferences.register()
         let deviceKey = DeviceKey(directory: url(folder), defaultDirectory: url(.standard), items: keychain, enclave: enclave)
         return Vault(sample: false, directory: url(folder), deviceKey: deviceKey)
     }
