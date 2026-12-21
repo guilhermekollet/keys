@@ -602,7 +602,7 @@
 "Ligado, iniciando…" = "On, starting…";
 "Ligar o agente SSH" = "Turn on the SSH agent";
 "Nenhum pedido ainda." = "No requests yet.";
-"O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent." = "Keys writes ~/.ssh/keys.conf and puts “Include keys.conf” at the top of ~/.ssh/config. Since the first value wins in ssh_config, Keys' agent comes before any other IdentityAgent.";
+"O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent. Desligar o agente desfaz isso." = "Keys writes ~/.ssh/keys.conf and puts “Include keys.conf” at the top of ~/.ssh/config. Since the first value wins in ssh_config, Keys' agent comes before any other IdentityAgent. Turning the agent off undoes it.";
 "O caminho do socket do agente é longo demais." = "The agent's socket path is too long.";
 "O socket do agente não pôde ser aberto: %@" = "The agent's socket couldn't be opened: %@";
 "O ssh e o git pedem a assinatura ao Chaves, que mostra a chave, o host e o programa e pede Touch ID. A chave privada nunca vai para ~/.ssh." = "ssh and git ask Keys for the signature, which shows the key, the host and the program and asks for Touch ID. The private key never goes to ~/.ssh.";
@@ -630,3 +630,5 @@
 "github.com ou host:porta" = "github.com or host:port";
 "host desconhecido (%@)" = "unknown host (%@)";
 "O chaveiro no disco era uma cópia mais antiga do que a última que o Chaves gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "The keyring on disk was an older copy than the last one Keys wrote. The keys you had removed were removed again; check each key's SSH agent rules.";
+"keys.conf criado" = "keys.conf written";
+"Criar o keys.conf" = "Write keys.conf";

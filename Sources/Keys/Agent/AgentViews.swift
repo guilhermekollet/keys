@@ -215,7 +215,7 @@ struct AgentSettings: View {
                 }
             }
 
-            Card(localized("Onde o ssh encontra o agente"), hint: localized("O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent.")) {
+            Card(localized("Onde o ssh encontra o agente"), hint: localized("O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent. Desligar o agente desfaz isso.")) {
                 VStack(alignment: .leading, spacing: 10) {
                     switch configState {
                     case .set:
@@ -234,14 +234,28 @@ struct AgentSettings: View {
                                 .font(.system(size: 11.5, design: .monospaced))
                                 .textSelection(.enabled)
                             CopyButton(value: SSHConfigSetup.includeLine)
+                            Spacer()
+                            // The line reads ~/.ssh/keys.conf, which only the app writes.
+                            if config.hasConf {
+                                Label(localized("keys.conf criado"), systemImage: "checkmark.circle")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(Theme.muted)
+                            } else {
+                                Button(localized("Criar o keys.conf")) { run { try config.apply() } }
+                                    .buttonStyle(PillButtonStyle(prominent: false))
+                            }
                         }
                     case .notSet:
                         Button(localized("Configurar o ssh")) { run { try config.apply() } }
                             .buttonStyle(PillButtonStyle())
+                            .disabled(!agentOn)
                     }
                     Toggle(localized("Definir SSH_AUTH_SOCK para apps e para a assinatura do Git"), isOn: $setsAuthSock)
                         .toggleStyle(.switch)
                         .tint(Theme.paper.opacity(0.55))
+                        // Pointing apps at an agent that isn't running would only cut them off
+                        // from the one they used.
+                        .disabled(!agentOn && !setsAuthSock)
                         .help(localized("O ssh-keygen (que o Git usa para assinar), o Tower e o VS Code leem SSH_AUTH_SOCK, não o ~/.ssh/config. Vale para apps abertos depois de ligar."))
                         .onChange(of: setsAuthSock) { _, on in
                             UserDefaults.standard.set(on, forKey: AgentEnvironment.preferenceKey)
@@ -277,6 +291,8 @@ struct AgentSettings: View {
         .task { await refresh() }
     }
 
+    private var agentOn: Bool { status == .on || status == .needsApproval }
+
     private var statusText: String {
         switch status {
         case .unavailable: localized("Disponível só no Chaves instalado (Keys.app).")
@@ -288,7 +304,12 @@ struct AgentSettings: View {
 
     private func turn(_ on: Bool) {
         run {
-            if on { try AgentSetup.turnOn() } else { try AgentSetup.turnOff() }
+            if on {
+                try AgentSetup.turnOn()
+            } else {
+                try AgentSetup.turnOff(config: config)
+                setsAuthSock = false
+            }
         }
     }
 

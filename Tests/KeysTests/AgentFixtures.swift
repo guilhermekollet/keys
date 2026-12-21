@@ -382,3 +382,12 @@ func folderOpenToEveryone(in folder: URL) throws -> URL {
     try FileManager.default.setAttributes([.posixPermissions: 0o777], ofItemAtPath: url.path)
     return url
 }
+
+/// An ssh config in Latin-1, which isn't UTF-8: "# m\u{E1}quina" and a Host block.
+func latin1Config() -> [UInt8] {
+    Array("# m".utf8) + [0xE1] + Array("quina\nHost work\n    User me\n".utf8)
+}
+
+func writeBytes(_ bytes: [UInt8], to url: URL) throws { try Data(bytes).write(to: url) }
+
+func bytes(of url: URL) -> [UInt8] { (try? [UInt8](Data(contentsOf: url))) ?? [] }

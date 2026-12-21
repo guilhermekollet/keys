@@ -372,16 +372,35 @@ struct AgentSetupTests {
         #expect(!exists(setup.confURL))
     }
 
-    @Test func aLinkedConfigIsNeverEdited() throws {
+    @Test func aLinkedConfigIsNeverEditedButGetsItsKeysConf() throws {
         let folder = try temporarySSHFolder()
         defer { removeFolder(folder) }
         let real = folder.appendingPathComponent("dotfiles-config")
         try write("Host *\n", to: real)
         let setup = SSHConfigSetup(folder: folder)
         try link(setup.configURL, to: real)
+        #expect(!setup.hasConf)
         try setup.apply()
         #expect(setup.state == .linkedConfig)
         #expect(try text(of: real) == "Host *\n")
+        // The line the person adds to the real file reads keys.conf, which is there now.
+        #expect(setup.hasConf)
+        try write("Include keys.conf\nHost *\n", to: real)
+        #expect(setup.state == .set)
+    }
+
+    @Test func aConfigInAnotherEncodingIsKeptWhole() throws {
+        let folder = try temporarySSHFolder()
+        defer { removeFolder(folder) }
+        let setup = SSHConfigSetup(folder: folder)
+        // "# máquina" in Latin-1: not UTF-8.
+        let original = latin1Config()
+        try writeBytes(original, to: setup.configURL)
+        try setup.apply()
+        #expect(setup.state == .set)
+        #expect(bytes(of: setup.configURL).count == original.count + SSHConfigSetup.header.utf8.count)
+        try setup.remove()
+        #expect(bytes(of: setup.configURL) == original)
     }
 
     @Test func theSocketFolderMustBeTheUsersOwn() throws {

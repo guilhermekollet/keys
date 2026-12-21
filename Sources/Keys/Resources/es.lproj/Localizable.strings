@@ -602,7 +602,7 @@
 "Ligado, iniciando…" = "Encendido, iniciando…";
 "Ligar o agente SSH" = "Encender el agente SSH";
 "Nenhum pedido ainda." = "Ningún pedido todavía.";
-"O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent." = "Claves escribe ~/.ssh/keys.conf y pone “Include keys.conf” al principio de ~/.ssh/config. Como en ssh_config vale el primer valor, el agente de Claves pasa delante de otros IdentityAgent.";
+"O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent. Desligar o agente desfaz isso." = "Claves escribe ~/.ssh/keys.conf y pone “Include keys.conf” al principio de ~/.ssh/config. Como en ssh_config vale el primer valor, el agente de Claves pasa delante de otros IdentityAgent. Apagar el agente lo deshace.";
 "O caminho do socket do agente é longo demais." = "La ruta del socket del agente es demasiado larga.";
 "O socket do agente não pôde ser aberto: %@" = "No se pudo abrir el socket del agente: %@";
 "O ssh e o git pedem a assinatura ao Chaves, que mostra a chave, o host e o programa e pede Touch ID. A chave privada nunca vai para ~/.ssh." = "ssh y git piden la firma a Claves, que muestra la clave, el host y el programa y pide Touch ID. La clave privada nunca va a ~/.ssh.";
@@ -630,3 +630,5 @@
 "github.com ou host:porta" = "github.com o host:puerto";
 "host desconhecido (%@)" = "host desconocido (%@)";
 "O chaveiro no disco era uma cópia mais antiga do que a última que o Chaves gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "El llavero en el disco era una copia más antigua que la última que guardó Claves. Las claves que habías quitado se quitaron de nuevo; revisa las reglas del agente SSH de cada clave.";
+"keys.conf criado" = "keys.conf creado";
+"Criar o keys.conf" = "Crear keys.conf";

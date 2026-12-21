@@ -31,10 +31,14 @@ enum AgentSetup {
         try SMAppService.agent(plistName: plistName).register()
     }
 
-    @MainActor static func turnOff() throws {
+    /// Stops the agent and points `ssh` back where it was: `IdentityAgent` wins over
+    /// `SSH_AUTH_SOCK`, so a setup left in place would keep `ssh` asking an agent that is gone
+    /// instead of the one it used before.
+    @MainActor static func turnOff(config: SSHConfigSetup = SSHConfigSetup()) throws {
         guard isApp else { return }
         try SMAppService.agent(plistName: plistName).unregister()
         AgentEnvironment.setOff()
+        try config.remove()
     }
 
     static func openLoginItems() {
@@ -92,10 +96,15 @@ struct SSHConfigSetup {
     }
 
     var state: State {
-        let included = (try? String(contentsOf: configURL, encoding: .utf8)).map(Self.includes) ?? false
-        if included, FileManager.default.fileExists(atPath: confURL.path) { return .set }
+        let included = (try? Data(contentsOf: configURL)).map { Self.includes(String(decoding: $0, as: UTF8.self)) } ?? false
+        if included, hasConf { return .set }
         return isLink(configURL) ? .linkedConfig : .notSet
     }
+
+    /// Whether `keys.conf` is written, which a linked config's `Include` line needs.
+    var hasConf: Bool { FileManager.default.fileExists(atPath: confURL.path) }
+
+    static let header = "# Added by Keys (see keys.conf).\n\(includeLine)\n\n"
 
     static func includes(_ config: String) -> Bool {
         config.split(whereSeparator: \.isNewline).contains { line in
@@ -119,27 +128,44 @@ struct SSHConfigSetup {
         try Data(confText.utf8).write(to: confURL, options: .atomic)
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: confURL.path)
         guard !isLink(configURL) else { return }
-        let existing = (try? String(contentsOf: configURL, encoding: .utf8)) ?? ""
-        guard !Self.includes(existing) else { return }
-        let header = "# Added by Keys (see keys.conf).\n\(Self.includeLine)\n\n"
+        // The bytes as they are: a config in another encoding is kept whole, never read as empty.
+        let existing: Data
+        if manager.fileExists(atPath: configURL.path) {
+            existing = try Data(contentsOf: configURL)
+        } else {
+            existing = Data()
+        }
+        guard !Self.includes(String(decoding: existing, as: UTF8.self)) else { return }
         let permissions = (try? manager.attributesOfItem(atPath: configURL.path))?[.posixPermissions] as? Int ?? 0o600
-        try Data((header + existing).utf8).write(to: configURL, options: .atomic)
+        try (Data(Self.header.utf8) + existing).write(to: configURL, options: .atomic)
         try manager.setAttributes([.posixPermissions: permissions & 0o644], ofItemAtPath: configURL.path)
     }
 
     /// Takes out what `apply` added.
     func remove() throws {
         let manager = FileManager.default
-        if !isLink(configURL), let existing = try? String(contentsOf: configURL, encoding: .utf8), Self.includes(existing) {
+        if !isLink(configURL), let existing = try? Data(contentsOf: configURL), Self.includes(String(decoding: existing, as: UTF8.self)) {
             let permissions = (try? manager.attributesOfItem(atPath: configURL.path))?[.posixPermissions] as? Int ?? 0o600
-            var text = existing.replacingOccurrences(of: "# Added by Keys (see keys.conf).\n\(Self.includeLine)\n\n", with: "")
-            if Self.includes(text) {
-                text = text.split(separator: "\n", omittingEmptySubsequences: false)
-                    .filter { $0.trimmingCharacters(in: .whitespaces) != Self.includeLine }.joined(separator: "\n")
+            // Bytes again, so the rest of a config in another encoding comes back as it was.
+            var data = existing
+            if let range = data.range(of: Data(Self.header.utf8)) { data.removeSubrange(range) }
+            if Self.includes(String(decoding: data, as: UTF8.self)) {
+                let line = Data(Self.includeLine.utf8)
+                data = Data(data.split(separator: 0x0A, omittingEmptySubsequences: false)
+                    .filter { Data($0).trimmingSpaces != line }
+                    .joined(separator: [0x0A]))
             }
-            try Data(text.utf8).write(to: configURL, options: .atomic)
+            try data.write(to: configURL, options: .atomic)
             try manager.setAttributes([.posixPermissions: permissions], ofItemAtPath: configURL.path)
         }
         if manager.fileExists(atPath: confURL.path) { try manager.removeItem(at: confURL) }
+    }
+}
+
+private extension Data {
+    /// Without the spaces and tabs at either end.
+    var trimmingSpaces: Data {
+        let isSpace: (UInt8) -> Bool = { $0 == 0x20 || $0 == 0x09 || $0 == 0x0D }
+        return Data(drop(while: isSpace).reversed().drop(while: isSpace).reversed())
     }
 }
