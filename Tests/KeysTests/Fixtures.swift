@@ -177,7 +177,8 @@ func formatSpecifiers(_ text: String) -> [String] {
 /// The key of every `localized("…")` in Sources/Keys, the way `String.LocalizationValue` builds
 /// it, except that interpolations become `%@` whatever their type (the source doesn't say).
 func localizedKeysInSources() -> [String] {
-    let files = (try? FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil)) ?? []
+    // Subfolders too (Agent/).
+    let files = (FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
     var keys: [String] = []
     for file in files where file.pathExtension == "swift" {
         let text = Array((try? String(contentsOf: file, encoding: .utf8)) ?? "")
@@ -728,6 +729,14 @@ final class FakeKeychain: KeychainItems {
         return (errSecSuccess, data)
     }
 
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus {
+        let name = name(query)
+        guard items[name] != nil else { return errSecItemNotFound }
+        guard let data = attributes[kSecValueData as String] as? Data else { return errSecParam }
+        items[name] = data
+        return errSecSuccess
+    }
+
     func add(_ item: [String: Any]) -> OSStatus {
         let name = name(item)
         if refusesNewItems { return errSecInteractionNotAllowed }
@@ -798,8 +807,11 @@ final class FakeMac {
 
     func url(_ folder: Folder) -> URL { root.appendingPathComponent(folder.rawValue) }
 
-    /// The app launched on `folder`.
+    /// The app launched on `folder`. With the app's default settings registered, as KeysApp does:
+    /// unset, the unlock would last 0 minutes, and the first auto-lock check (every 15 s) would
+    /// lock a vault in the middle of a test on a slow Mac.
     func launch(_ folder: Folder = .standard) -> Vault {
+        Preferences.register()
         let deviceKey = DeviceKey(directory: url(folder), defaultDirectory: url(.standard), items: keychain, enclave: enclave)
         return Vault(sample: false, directory: url(folder), deviceKey: deviceKey)
     }

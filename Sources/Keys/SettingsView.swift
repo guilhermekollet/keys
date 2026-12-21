@@ -12,12 +12,13 @@ struct SettingsView: View {
     }
 
     enum Tab: CaseIterable, Identifiable {
-        case general, archived
+        case general, agent, archived
         var id: Self { self }
 
         var title: String {
             switch self {
             case .general: localized("Geral")
+            case .agent: localized("Agente SSH")
             case .archived: localized("Arquivados")
             }
         }
@@ -25,6 +26,7 @@ struct SettingsView: View {
         var symbol: String {
             switch self {
             case .general: "gearshape"
+            case .agent: "terminal"
             case .archived: "archivebox"
             }
         }
@@ -47,6 +49,7 @@ struct SettingsView: View {
                 Group {
                     switch tab {
                     case .general: GeneralSettings()
+                    case .agent: AgentSettings()
                     case .archived: ArchivedSettings()
                     }
                 }

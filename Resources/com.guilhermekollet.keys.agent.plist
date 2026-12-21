@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- The SSH agent: the app's own executable with --agent (see AgentMain), registered by
+         SMAppService from Settings and kept running while the person is logged in. -->
+    <key>Label</key>
+    <string>com.guilhermekollet.keys.agent</string>
+    <key>BundleProgram</key>
+    <string>Contents/MacOS/Keys</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>Contents/MacOS/Keys</string>
+        <string>--agent</string>
+    </array>
+    <key>AssociatedBundleIdentifiers</key>
+    <array>
+        <string>com.guilhermekollet.keys</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <!-- Restarted if it stops, but not after a clean exit (another agent already serves the socket). -->
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>LimitLoadToSessionType</key>
+    <string>Aqua</string>
+</dict>
+</plist>

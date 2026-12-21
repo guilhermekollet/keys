@@ -1,6 +1,6 @@
 import SwiftUI
 
-@main
+/// Started from main.swift, unless the executable runs as the SSH agent (see AgentMain).
 struct KeysApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var vault = Vault.shared

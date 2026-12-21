@@ -268,6 +268,9 @@ struct KeyDetailSheet: View {
                     VStack(alignment: .leading, spacing: 14) {
                         publicCard(key)
                         privateCard(key)
+                        if key.kind == .ssh, vault.privateKeyAvailable(key) {
+                            AgentRulesCard(key: key)
+                        }
                         Card(localized("Notas")) {
                             TextField(localized("Onde ela está cadastrada, para que serve"), text: binding(\.notes), axis: .vertical)
                                 .textFieldStyle(.field)
