@@ -32,7 +32,7 @@ struct AgentTests {
             try bench.remove(message.path + ".sig")
         }
         #expect(bench.authority.reasons.count == 3)
-        #expect(bench.authority.reasons.allSatisfy { $0.contains("assinar para git") && $0.contains("ssh-keygen") })
+        #expect(bench.authority.reasons.allSatisfy { $0.contains(Prompt.signing("git")) && $0.contains("ssh-keygen") })
     }
 
     @Test func keysCanNotBeAddedRemovedOrLocked() throws {
@@ -67,7 +67,7 @@ struct AgentTests {
         #expect(connection.bind(github, session: session))
         #expect(connection.list() == ["GitHub pessoal"])
         #expect(connection.login(key, session: session) != nil)
-        #expect(bench.authority.reasons.last?.contains("entrar em github.com como git com a chave GitHub pessoal") == true)
+        #expect(bench.authority.reasons.last?.hasPrefix(Prompt.question(Prompt.login("github.com"), key: "GitHub pessoal")) == true)
         // Another session over the same connection, or another bind on it, is refused.
         #expect(connection.login(key, session: newSession()) == nil)
         #expect(!connection.bind(BenchHost(name: "other"), session: newSession()))
@@ -143,7 +143,7 @@ struct AgentTests {
         }
         #expect(bench.authority.reasons.count == 2)
         // The warning comes first, where a small window shows it.
-        #expect(bench.authority.reasons.allSatisfy { $0.hasPrefix("agente encaminhado através de jump.example.com: entrar em target.example.com") })
+        #expect(bench.authority.reasons.allSatisfy { $0.hasPrefix(Prompt.forwarded(through: "jump.example.com", to: "target.example.com")) })
     }
 
     @Test func aKeyRenamedInTheFileIsRefusedAfterApproval() throws {
@@ -206,7 +206,7 @@ struct AgentTests {
         #expect(try bench.connect().sign(key, gitSignatureData()) != nil)
         let reason = bench.authority.reasons.first ?? ""
         #expect(!reason.contains("\n") && !reason.unicodeScalars.contains("\u{202E}"))
-        #expect(reason.hasPrefix("assinar para git com a chave GitHub lacol, a pedido de"))
+        #expect(reason.hasPrefix(Prompt.question(Prompt.signing("git"), key: "GitHub lacol")))
     }
 
     @Test func aLockDuringTheQuestionKeepsNothing() async throws {
@@ -318,7 +318,7 @@ struct AgentTests {
             bench.clock.advance(2)
         }
         #expect(bench.authority.reasons.count == 4)
-        #expect(bench.authority.reasons.last?.hasPrefix("host não confirmado: entrar como git") == true)
+        #expect(bench.authority.reasons.last?.hasPrefix(Prompt.unconfirmed()) == true)
     }
 
     @Test func malformedAndHugeMessagesCloseTheConnection() throws {

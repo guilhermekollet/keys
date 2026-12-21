@@ -403,3 +403,24 @@ func waitOffThePool(_ delay: Duration) async {
         }.start()
     }
 }
+
+/// The agent's prompts as the interface words them, in the Mac's language (CI runs in English),
+/// built from the same translations as AgentService's.
+enum Prompt {
+    static func signing(_ namespace: String) -> String { localized("assinar para \(namespace)") }
+
+    static func login(_ host: String, as user: String = "git") -> String { localized("entrar em \(host) como \(user)") }
+
+    static func forwarded(through names: String, to host: String, as user: String = "git") -> String {
+        localized("agente encaminhado através de \(names): entrar em \(host) como \(user)")
+    }
+
+    static func unconfirmed(as user: String = "git") -> String { localized("host não confirmado: entrar como \(user)") }
+
+    /// A whole question up to the client's name, which ends it.
+    static func question(_ place: String, key: String) -> String {
+        let marker = "\u{1}"
+        let text = localized("\(place) com a chave \(key), a pedido de \(marker)")
+        return String(text[..<text.range(of: marker)!.lowerBound])
+    }
+}
