@@ -20,7 +20,7 @@ final class FakeAuthority: AgentAuthority, @unchecked Sendable {
 
     func approve(reason: String) async throws -> AgentApproval {
         lock.withLock { _reasons.append(reason) }
-        if delay > .zero { try await Task.sleep(for: delay) }
+        if delay > .zero { await waitOffThePool(delay) }
         if declines { throw LAError(.userCancel) }
         return AgentApproval()
     }
@@ -391,3 +391,15 @@ func latin1Config() -> [UInt8] {
 func writeBytes(_ bytes: [UInt8], to url: URL) throws { try Data(bytes).write(to: url) }
 
 func bytes(of url: URL) -> [UInt8] { (try? [UInt8](Data(contentsOf: url))) ?? [] }
+
+/// Waits without Swift's shared pool, as the person answering Touch ID does: the agent's work
+/// thread doesn't stop, and a pool that tests blocked on the agent fill can't hold the answer up.
+func waitOffThePool(_ delay: Duration) async {
+    let seconds = Double(delay.components.seconds) + Double(delay.components.attoseconds) / 1e18
+    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+        Thread {
+            Thread.sleep(forTimeInterval: seconds)
+            done.resume()
+        }.start()
+    }
+}

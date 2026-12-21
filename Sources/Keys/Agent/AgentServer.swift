@@ -212,11 +212,13 @@ final class AgentServer: @unchecked Sendable {
         }
     }
 
-    /// Runs async work from a connection's own thread, which waits for it.
+    /// Runs async work from a connection's own thread, which waits for it. The work runs on the
+    /// agent's own thread (see AgentWorkThread), not Swift's shared pool: a thread blocked here
+    /// must never wait for a pool that blocked threads (the tests talking to it) have filled.
     private func wait<T: Sendable>(_ work: @escaping @Sendable () async -> T) -> T {
         let done = DispatchSemaphore(value: 0)
         let box = Box<T>()
-        Task {
+        Task(executorPreference: AgentWorkThread.shared) {
             box.value = await work()
             done.signal()
         }
@@ -227,6 +229,7 @@ final class AgentServer: @unchecked Sendable {
     private final class Box<T>: @unchecked Sendable {
         var value: T?
     }
+
 
     // MARK: Reading and writing
 
@@ -275,5 +278,42 @@ final class AgentServer: @unchecked Sendable {
             offset += sent
         }
         return true
+    }
+}
+
+/// The one thread the agent's async work runs on: the service actor's executor and the executor
+/// its requests prefer. Swift's shared pool has a thread per core, and threads blocked waiting
+/// for the agent (connection threads here, tests in the same process) can fill it; this thread
+/// is never one of them. The work only ever waits by awaiting, so one thread is enough.
+final class AgentWorkThread: SerialExecutor, TaskExecutor, @unchecked Sendable {
+    static let shared = AgentWorkThread()
+
+    private let condition = NSCondition()
+    private var jobs: [UnownedJob] = []
+
+    private init() {
+        let thread = Thread { [unowned self] in self.run() }
+        thread.name = "Keys agent work"
+        thread.start()
+    }
+
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        condition.withLock {
+            jobs.append(job)
+            condition.signal()
+        }
+    }
+
+    func asUnownedSerialExecutor() -> UnownedSerialExecutor { UnownedSerialExecutor(ordinary: self) }
+
+    private func run() {
+        while true {
+            let job = condition.withLock {
+                while jobs.isEmpty { condition.wait() }
+                return jobs.removeFirst()
+            }
+            job.runSynchronously(isolatedTo: asUnownedSerialExecutor(), taskExecutor: asUnownedTaskExecutor())
+        }
     }
 }

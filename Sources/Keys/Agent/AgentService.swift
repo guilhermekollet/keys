@@ -103,6 +103,8 @@ actor AgentService {
     private let authority: AgentAuthority
     private let log: AgentLog?
     private let clock: @Sendable () -> (date: Date, uptime: TimeInterval)
+    /// The actor runs on the agent's own thread, not Swift's shared pool (see AgentWorkThread).
+    nonisolated var unownedExecutor: UnownedSerialExecutor { AgentWorkThread.shared.asUnownedSerialExecutor() }
 
     init(source: AgentKeyringSource, authority: AgentAuthority, log: AgentLog?,
          clock: @escaping @Sendable () -> (date: Date, uptime: TimeInterval) = { (Date(), ProcessInfo.processInfo.systemUptime) }) {
@@ -279,7 +281,8 @@ actor AgentService {
         guard let key else { return try await authority.approve(reason: reason) }
         if let waiting = pending[key] { return try await waiting.value }
         let authority = authority
-        let task = Task { try await authority.approve(reason: reason) }
+        // On the agent's thread too: an unstructured task doesn't inherit where its caller runs.
+        let task = Task(executorPreference: AgentWorkThread.shared) { try await authority.approve(reason: reason) }
         pending[key] = task
         defer { pending[key] = nil }
         return try await task.value
