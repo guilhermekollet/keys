@@ -108,7 +108,7 @@ struct MenuBarPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if vault.state == .locked {
-                UnlockControls(compact: true)
+                PanelUnlock()
             } else {
                 Button(localized("Abrir o Keys")) { present(mainWindowID, using: openWindow) }
                     .buttonStyle(PillButtonStyle())

@@ -5,6 +5,9 @@ import SwiftUI
 /// pill-shaped controls and a solid mark (a key here, an "M" there). The contrast color is
 /// the text color itself: off-white on the dark look, near-black on the light one.
 enum Theme {
+    /// What is behind a window's content (see keysSurface).
+    enum Backdrop { case ink, window }
+
     /// The background: near-black in dark mode, off-white in light mode.
     static let ink = adaptive(dark: 0x0D0D0D, light: 0xFAFAFA)
     /// The text, and the color that stands out on the background.
@@ -99,11 +102,29 @@ enum KeyGlyph {
 extension View {
     /// The app's look on a window or panel: ink behind, paper text and controls, in the
     /// appearance picked in Settings (the system's by default).
-    func keysSurface() -> some View {
-        background(Theme.ink)
-            .foregroundStyle(Theme.paper)
-            .tint(Theme.accent)
+    func keysSurface(over backdrop: Theme.Backdrop = .ink) -> some View {
+        background {
+            switch backdrop {
+            case .ink: Theme.ink.ignoresSafeArea()
+            case .window: WindowMaterial().ignoresSafeArea()
+            }
+        }
+        .foregroundStyle(Theme.paper)
+        .tint(Theme.accent)
     }
+}
+
+/// The system's window material, which lets a little of the desktop through, as in Passwords.
+private struct WindowMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .underWindowBackground
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 /// The key in the text color, for the lock screen and empty states. It drops in when `shown`

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The main window: the lock screen until the vault opens, then the projects.
+/// The main window: a lock screen until the vault opens, then the projects.
 struct RootView: View {
     @EnvironmentObject private var vault: Vault
 
@@ -8,6 +8,10 @@ struct RootView: View {
         Group {
             if vault.state == .unlocked {
                 MainView()
+            } else if vault.state == .locked {
+                LockedScreen()
+                    .toolbar { ToolbarSpacer(.flexible) }
+                    .toolbar(removing: .title)
             } else {
                 LockScreen()
                     // A toolbar with nothing in it: without one macOS draws the short title bar,
@@ -16,14 +20,15 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: vault.state)
-        .keysSurface()
+        .keysSurface(over: vault.state == .locked ? .window : .ink)
         // The title bar takes the window's ink instead of a bar of its own with a divider under
         // it, so the header and the content read as one surface.
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
     }
 }
 
-/// Creates the vault on first launch, unlocks it afterwards, and explains when it can't open.
+/// Creates the vault on first launch, and explains when it can't open. A locked one has its own
+/// screen (see LockedScreen).
 /// Laid out like Mara's introduction: the dotted mark, a title, then what matters.
 struct LockScreen: View {
     @EnvironmentObject private var vault: Vault
@@ -125,21 +130,6 @@ struct LockScreen: View {
                     .foregroundStyle(.red)
                     .padding(.top, 10)
             }
-        case .locked:
-            Text(localized("O cofre está trancado."))
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.muted)
-                .padding(.top, 8)
-            UnlockControls()
-                .padding(.top, 28)
-            if vault.hasUnsavedEdits {
-                Text(localized("As últimas alterações ainda não foram salvas. Deixe o Keys aberto: elas estão criptografadas na memória e ele continua tentando salvar."))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.muted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 14)
-            }
         case .unreadable(let reason):
             Text(reason)
                 .font(.system(size: 13.5))
@@ -159,7 +149,7 @@ struct LockScreen: View {
             }
             .buttonStyle(PillButtonStyle(prominent: false))
             .padding(.top, 12)
-        case .unlocked:
+        case .locked, .unlocked:
             EmptyView()
         }
     }

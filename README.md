@@ -96,7 +96,7 @@ Its icon is a solid key pointing down.
   its accesses and variables; each one copies with a click, without opening the main window. Typing before choosing a project
   searches all of them (try "aurora prod database"). Esc goes back to the projects.
 - **A finger is enough**: while the locked window (or the menu bar panel) is in front, the Touch ID
-  sensor is already waiting, with nothing to click. A button is there for the Mac's password.
+  sensor is already waiting, with nothing to click. **Usar Senha…** (Use Password…) is there for the Mac's password.
 - Touch ID unlocks the vault for **2 hours**, then it locks and asks again (15 minutes to 8 hours,
   in **Ajustes**). It also locks when the Mac sleeps or the screen locks, unless you turn that
   off, and can lock sooner when the Mac sits idle.

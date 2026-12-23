@@ -2,8 +2,10 @@
 "Criar cofre" = "Crear bóveda";
 "O cofre está trancado." = "La bóveda está cerrada.";
 "Encoste o dedo no Touch ID para destrancar." = "Pon el dedo en Touch ID para desbloquear.";
-"Usar a senha do Mac…" = "Usar la contraseña del Mac…";
-"Destrancar com Touch ID" = "Abrir con Touch ID";
+"O app Keys está bloqueado" = "Keys está bloqueado";
+"Use o Touch ID ou digite a senha para continuar." = "Usa Touch ID o escribe la contraseña para continuar.";
+"Digite a senha para continuar." = "Escribe la contraseña para continuar.";
+"Usar Senha…" = "Usar contraseña…";
 "Mostrar no Finder" = "Mostrar en el Finder";
 "Começar um cofre novo…" = "Empezar una bóveda nueva…";
 "Começar um cofre novo?" = "¿Empezar una bóveda nueva?";

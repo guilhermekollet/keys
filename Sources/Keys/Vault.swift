@@ -60,7 +60,7 @@ final class Vault: ObservableObject {
     enum SaveStatus: Equatable {
         case idle, saving, saved, failed
     }
-    /// Without a sensor to wait at (see UnlockControls), the lock screen opens the system's window
+    /// Without a sensor to wait at (see LockedScreen), the lock screen opens the system's window
     /// by itself once per launch; after a lock that waits for a click.
     var askedOnLaunch = false
     /// `--sample` (and `--snapshot`) open a made-up vault in memory, for screenshots and UI work.

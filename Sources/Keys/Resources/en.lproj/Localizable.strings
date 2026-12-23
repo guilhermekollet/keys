@@ -2,8 +2,10 @@
 "Criar cofre" = "Create vault";
 "O cofre está trancado." = "The vault is locked.";
 "Encoste o dedo no Touch ID para destrancar." = "Touch the Touch ID sensor to unlock.";
-"Usar a senha do Mac…" = "Use the Mac's password…";
-"Destrancar com Touch ID" = "Unlock with Touch ID";
+"O app Keys está bloqueado" = "Keys is locked";
+"Use o Touch ID ou digite a senha para continuar." = "Use Touch ID or enter your password to continue.";
+"Digite a senha para continuar." = "Enter your password to continue.";
+"Usar Senha…" = "Use Password…";
 "Mostrar no Finder" = "Show in Finder";
 "Começar um cofre novo…" = "Start a new vault…";
 "Começar um cofre novo?" = "Start a new vault?";
