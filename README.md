@@ -19,13 +19,11 @@ it? Which `.env` did production use? What was the database password, and why was
 way? Keys keeps those answers together, one project at a time, in a vault that never leaves your
 Mac.
 
-**Keys** is the app's name in every language but one: on a Mac set to Portuguese it is
-**Chaves**, the word for both "keys" and the curly braces `{ }`. Its icon is a solid key
-pointing down. The name follows the Mac's language, in the app and in Finder, the Dock and the menu bar.
+**Keys** is the app's name in every language, in the app and in Finder, the Dock and the menu bar.
+Its icon is a solid key pointing down.
 
 > **Language note:** the app's interface follows your Mac's language: Portuguese (Brazil), English or
-> Spanish, and English on a Mac set to any other language. The name does too: Chaves in
-> Portuguese, Keys everywhere else. Code, comments and docs are in English.
+> Spanish, and English on a Mac set to any other language. Code, comments and docs are in English.
 
 ## Contents
 
@@ -97,6 +95,8 @@ pointing down. The name follows the Mac's language, in the app and in Finder, th
 - **The menu bar**: click the icon, click a project (and a subproject, if it has them), and search
   its accesses and variables; each one copies with a click, without opening the main window. Typing before choosing a project
   searches all of them (try "aurora prod database"). Esc goes back to the projects.
+- **A finger is enough**: while the locked window (or the menu bar panel) is in front, the Touch ID
+  sensor is already waiting, with nothing to click. A button is there for the Mac's password.
 - Touch ID unlocks the vault for **2 hours**, then it locks and asks again (15 minutes to 8 hours,
   in **Ajustes**). It also locks when the Mac sleeps or the screen locks, unless you turn that
   off, and can lock sooner when the Mac sits idle.
@@ -277,6 +277,7 @@ Sources/Keys/
   PasswordGenerator.swift  Random passwords
   Clipboard.swift          Concealed copies that clear themselves
   RootView.swift           Lock screen, sidebar and the split view
+  TouchIDUnlock.swift      The Touch ID sensor waiting on the lock screen and in the panel
   ProjectView.swift        A project's header, its pinned context and its links
   ProjectItems.swift       The project's single list: filter chips, search and adding
   VariablesTab.swift       An environment's block in the list, import and export

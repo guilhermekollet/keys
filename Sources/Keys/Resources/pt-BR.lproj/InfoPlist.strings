@@ -1,3 +1,3 @@
 /* The app's name in Finder, the Dock and the app menu (see appName in Localization.swift). */
-"CFBundleName" = "Chaves";
-"CFBundleDisplayName" = "Chaves";
+"CFBundleName" = "Keys";
+"CFBundleDisplayName" = "Keys";

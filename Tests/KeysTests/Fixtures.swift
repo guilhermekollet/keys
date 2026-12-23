@@ -413,19 +413,10 @@ func interfaceLanguage(for preferences: [String]) -> String {
     Interface.pickLanguage(from: ["en", "es", "pt-BR"], preferring: preferences)
 }
 
-/// The app's name on a Mac set to `preferences`, read from the app's own tables.
-func appName(onMacIn preferences: [String]) -> String {
-    let language = interfaceLanguage(for: preferences)
-    guard let table = Interface.table(for: language) else {
-        return "no table for \(language)"
-    }
-    return String(localized: "Chaves", bundle: table)
-}
-
-/// The Keys tab's name in `language`, which shares "Chaves" with the app's name in Portuguese only.
+/// The Keys tab's name in `language`: a word, translated, unlike the app's name.
 func keysTabName(in language: String) -> String {
     guard let table = Interface.table(for: language) else { return "no table for \(language)" }
-    return String(localized: "Chaves (as guardadas no cofre, não o app)", bundle: table)
+    return String(localized: "Chaves", bundle: table)
 }
 
 /// The name Finder, the Dock and the app menu show in `language`.
@@ -768,9 +759,11 @@ final class FakeEnclave: KeyEnclave {
     /// Handles the "Secure Enclave" no longer opens, as after it was reset.
     var lostHandles: Set<Data> = []
 
-    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey?] {
-        if failure == .cancelled { throw LAError(.userCancel) }
-        confirmations.append(reason)
+    func unlock(_ handles: [Data], reason: String, touch: LAContext?) async throws -> [AgreementKey?] {
+        if touch == nil {
+            if failure == .cancelled { throw LAError(.userCancel) }
+            confirmations.append(reason)
+        }
         return try handles.enumerated().map { index, handle in
             let key = lostHandles.contains(handle) ? nil : try? P256.KeyAgreement.PrivateKey(rawRepresentation: handle)
             if index == 0, key == nil { throw VaultError.unusableDeviceKey }
@@ -1034,4 +1027,41 @@ func breachChecksOn(stored: String) -> Bool {
     defer { defaults.removePersistentDomain(forName: suite) }
     if stored != "none" { defaults.set(stored == "on", forKey: Preferences.checkBreachesKey) }
     return defaults.object(forKey: Preferences.checkBreachesKey) as? Bool ?? true
+}
+
+// MARK: Touch ID
+
+/// A Touch ID sensor made up for a test: each time it is asked, it waits for the test's answer.
+@MainActor
+final class FakeSensor {
+    private(set) var asked = 0
+    private var answer: CheckedContinuation<Void, Error>?
+    var isWaiting: Bool { answer != nil }
+
+    func wait(for vault: Vault) -> TouchWait {
+        TouchWait(vault: vault) { [weak self] _ in
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    self?.asked += 1
+                    self?.answer = continuation
+                }
+            } onCancel: {
+                Task { @MainActor in self?.end(with: LAError(.appCancel)) }
+            }
+        }
+    }
+
+    func rightFinger() async { end(with: nil); await settle() }
+    func fail(_ code: LAError.Code) async { end(with: LAError(code)); await settle() }
+
+    private func end(with error: Error?) {
+        let waiting = answer
+        answer = nil
+        if let error { waiting?.resume(throwing: error) } else { waiting?.resume() }
+    }
+
+    /// Lets everything already due on the main actor run.
+    func settle() async {
+        for _ in 0..<50 { await Task.yield() }
+    }
 }

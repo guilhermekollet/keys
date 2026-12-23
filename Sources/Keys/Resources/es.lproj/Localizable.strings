@@ -1,9 +1,8 @@
-/* The app's name: "Chaves" stays only in Portuguese */
-"Chaves" = "Keys";
-
 /* Lock screen */
 "Criar cofre" = "Crear bóveda";
 "O cofre está trancado." = "La bóveda está cerrada.";
+"Encoste o dedo no Touch ID para destrancar." = "Pon el dedo en Touch ID para desbloquear.";
+"Usar a senha do Mac…" = "Usar la contraseña del Mac…";
 "Destrancar com Touch ID" = "Abrir con Touch ID";
 "Mostrar no Finder" = "Mostrar en el Finder";
 "Começar um cofre novo…" = "Empezar una bóveda nueva…";
@@ -14,14 +13,14 @@
 
 /* Vault errors */
 "Não foi possível salvar o cofre: %@" = "No se pudo guardar la bóveda: %@";
-"O arquivo do cofre não é um cofre do Chaves." = "El archivo de la bóveda no es una bóveda de Keys.";
-"Este cofre foi salvo por uma versão mais nova do Chaves. Atualize o app para abri-lo." = "Esta bóveda se guardó con una versión más nueva de Keys. Actualiza la app para abrirla.";
+"O arquivo do cofre não é um cofre do Keys." = "El archivo de la bóveda no es una bóveda de Keys.";
+"Este cofre foi salvo por uma versão mais nova do Keys. Atualize o app para abri-lo." = "Esta bóveda se guardó con una versión más nueva de Keys. Actualiza la app para abrirla.";
 "O arquivo do cofre está danificado ou foi alterado." = "El archivo de la bóveda está dañado o fue modificado.";
 "A chave deste cofre não está no Keychain deste Mac, então ele não pode ser aberto aqui. Se ele veio de outro Mac, importe um backup feito lá." = "La clave de esta bóveda no está en el Llavero de este Mac, así que no se puede abrir aquí. Si vino de otro Mac, importa una copia de seguridad hecha allí.";
 "A chave deste cofre está no Keychain, mas o Secure Enclave deste Mac não a aceita. Se o cofre veio de outro Mac, importe um backup feito lá." = "La clave de esta bóveda está en el Llavero, pero el Secure Enclave de este Mac no la acepta. Si la bóveda vino de otro Mac, importa una copia de seguridad hecha allí.";
-"O Chaves não conseguiu ler a chave do cofre no Keychain. Nada foi apagado: desbloqueie o Keychain ou permita o acesso e tente de novo. (%@)" = "Keys no pudo leer la clave de la bóveda en el Llavero. No se borró nada: desbloquea el Llavero o permite el acceso y vuelve a intentarlo. (%@)";
+"O Keys não conseguiu ler a chave do cofre no Keychain. Nada foi apagado: desbloqueie o Keychain ou permita o acesso e tente de novo. (%@)" = "Keys no pudo leer la clave de la bóveda en el Llavero. No se borró nada: desbloquea el Llavero o permite el acceso y vuelve a intentarlo. (%@)";
 "Tentar de novo" = "Volver a intentar";
-"Este Mac não tem Secure Enclave, que o Chaves usa para guardar a chave do cofre." = "Este Mac no tiene Secure Enclave, que Keys usa para guardar la clave de la bóveda.";
+"Este Mac não tem Secure Enclave, que o Keys usa para guardar a chave do cofre." = "Este Mac no tiene Secure Enclave, que Keys usa para guardar la clave de la bóveda.";
 
 /* Main window */
 "Novo projeto" = "Nuevo proyecto";
@@ -132,7 +131,7 @@
 /* Menu bar panel */
 "Buscar acesso ou variável" = "Buscar accesos y variables";
 "Crie o cofre para começar." = "Crea la bóveda para empezar.";
-"Abrir o Chaves" = "Abrir Keys";
+"Abrir o Keys" = "Abrir Keys";
 "Nenhum projeto ainda." = "Aún no hay proyectos.";
 "Nada encontrado." = "No se encontró nada.";
 "Ajustes" = "Ajustes";
@@ -148,14 +147,14 @@
 "%lld s" = "%lld s";
 "Cofre" = "Bóveda";
 "Cópias de segurança" = "Copias de seguridad";
-"O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave. O Chaves guarda as %lld cópias mais recentes, uma por sessão." = "El archivo y las copias están cifrados y solo se abren en este Mac, con la clave del Secure Enclave. Keys guarda las %lld copias más recientes, una por sesión.";
+"O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave. O Keys guarda as %lld cópias mais recentes, uma por sessão." = "El archivo y las copias están cifrados y solo se abren en este Mac, con la clave del Secure Enclave. Keys guarda las %lld copias más recientes, una por sesión.";
 "Código-fonte no GitHub" = "Código fuente en GitHub";
 "Salvar" = "Guardar";
 "Cancelar" = "Cancelar";
 
 
 /* Introduction, menus and help tags */
-"Boas-vindas ao Chaves" = "Te damos la bienvenida a Keys";
+"Boas-vindas ao Keys" = "Te damos la bienvenida a Keys";
 "O contexto de cada projeto" = "El contexto de cada proyecto";
 "Como rodar, como publicar, onde está cada coisa e por que foi feito assim, para retomar meses depois." = "Cómo ejecutarlo, cómo publicarlo, dónde está cada cosa y por qué se hizo así, para retomarlo meses después.";
 "Variáveis e acessos juntos" = "Variables y accesos juntos";
@@ -164,7 +163,7 @@
 "A chave fica no Secure Enclave e só abre com Touch ID ou a senha do Mac. Nada vai para a internet." = "La clave vive en el Secure Enclave y solo se abre con Touch ID o la contraseña del Mac. Nada va a internet.";
 "O cofre não abre aqui" = "La bóveda no se abre aquí";
 "Crie um ambiente, como development ou production, para guardar as variáveis dele." = "Crea un entorno, como development o production, para guardar sus variables.";
-"Ajustes do Chaves" = "Ajustes de Keys";
+"Ajustes do Keys" = "Ajustes de Keys";
 "Ajustes…" = "Ajustes…";
 
 
@@ -172,10 +171,10 @@
 "%lld h" = "%lld h";
 "Ficar destrancado por" = "Mantener abierta durante";
 "Trancar antes, sem uso do Mac após" = "Cerrar antes, tras no usar el Mac durante";
-"Touch ID destranca o cofre pelo tempo escolhido; depois ele tranca e pede de novo. Também tranca quando você fecha o Chaves. Senhas e valores secretos copiados não entram no histórico de gerenciadores de área de transferência." = "Touch ID abre la bóveda durante el tiempo que elijas; después se cierra y vuelve a pedirlo. También se cierra al salir de Keys. Las contraseñas y los valores secretos copiados no entran en el historial de los gestores de portapapeles.";
+"Touch ID destranca o cofre pelo tempo escolhido; depois ele tranca e pede de novo. Também tranca quando você fecha o Keys. Senhas e valores secretos copiados não entram no histórico de gerenciadores de área de transferência." = "Touch ID abre la bóveda durante el tiempo que elijas; después se cierra y vuelve a pedirlo. También se cierra al salir de Keys. Las contraseñas y los valores secretos copiados no entran en el historial de los gestores de portapapeles.";
 "Buscar em %@" = "Buscar en %@";
 "Voltar aos projetos" = "Volver a los proyectos";
-"Abrir na janela do Chaves" = "Abrir en la ventana de Keys";
+"Abrir na janela do Keys" = "Abrir en la ventana de Keys";
 "Projetos" = "Proyectos";
 "Acessos e variáveis" = "Accesos y variables";
 "Ver os acessos e as variáveis de %@" = "Ver los accesos y las variables de %@";
@@ -300,7 +299,7 @@
 /* Not losing the vault */
 "Já existe um cofre nesta pasta, e nada foi sobrescrito. Destranque-o para continuar." = "Ya hay una bóveda en esta carpeta y no se sobrescribió nada. Ábrela para continuar.";
 "O cofre mudou no disco, então as alterações que não tinham sido salvas ficaram em %@, na mesma pasta." = "La bóveda cambió en el disco, así que los cambios que no se habían guardado quedaron en %@, en la misma carpeta.";
-"As últimas alterações ainda não foram salvas. Deixe o Chaves aberto: elas estão criptografadas na memória e ele continua tentando salvar." = "Tus últimos cambios todavía no se han guardado. Deja Keys abierto: están cifrados en la memoria y sigue intentando guardarlos.";
+"As últimas alterações ainda não foram salvas. Deixe o Keys aberto: elas estão criptografadas na memória e ele continua tentando salvar." = "Tus últimos cambios todavía no se han guardado. Deja Keys abierto: están cifrados en la memoria y sigue intentando guardarlos.";
 "As últimas alterações não foram salvas" = "No se guardaron los últimos cambios";
 "Se você encerrar agora, elas se perdem." = "Si sales ahora, se perderán.";
 "Encerrar sem salvar" = "Salir sin guardar";
@@ -482,12 +481,12 @@
 "Bloco PGP, como foi importado" = "Bloque PGP, tal como se importó";
 "Buscar chaves" = "Buscar claves";
 "Certificado" = "Certificado";
-"Certificados SSH ainda não entram no Chaves; guarde a chave que ele certifica." = "Los certificados SSH aún no entran en Keys; guarda la clave que certifica.";
+"Certificados SSH ainda não entram no Keys; guarde a chave que ele certifica." = "Los certificados SSH aún no entran en Keys; guarda la clave que certifica.";
 "Certificados são públicos: não há parte privada guardada." = "Los certificados son públicos: no hay parte privada guardada.";
 "Chave apagada" = "Clave eliminada";
 "Chaves SSH, de age e PGP e certificados de todos os projetos." = "Claves SSH, de age y PGP y certificados de todos los proyectos.";
 "Chaves SSH, de age e PGP e certificados. A parte privada fica selada fora do cofre, e as chaves do Secure Enclave nunca saem deste Mac." = "Claves SSH, de age y PGP y certificados. La parte privada queda sellada fuera de la bóveda, y las claves del Secure Enclave nunca salen de esta Mac.";
-"Chaves de segurança FIDO (sk-) dependem da própria chave física e ficam fora do Chaves." = "Las llaves de seguridad FIDO (sk-) dependen de la propia llave física y quedan fuera de Keys.";
+"Chaves de segurança FIDO (sk-) dependem da própria chave física e ficam fora do Keys." = "Las llaves de seguridad FIDO (sk-) dependen de la propia llave física y quedan fuera de Keys.";
 "Chaves do PuTTY não entram diretamente. Converta com: puttygen arquivo.ppk -O private-openssh -o chave" = "Las claves de PuTTY no entran directamente. Conviértela con: puttygen archivo.ppk -O private-openssh -o clave";
 "Cole a chave ou arraste o arquivo: OpenSSH, PEM, JWK, age, PGP ou um certificado. A parte privada é conferida contra a pública e selada fora do cofre." = "Pega la clave o arrastra el archivo: OpenSSH, PEM, JWK, age, PGP o un certificado. La parte privada se comprueba con la pública y se sella fuera de la bóveda.";
 "Cole em GitHub › Settings › SSH keys ou no ~/.ssh/authorized_keys do servidor." = "Pégala en GitHub › Settings › SSH keys o en el ~/.ssh/authorized_keys del servidor.";
@@ -499,12 +498,12 @@
 "Copiar a impressão digital" = "Copiar la huella";
 "Escolha o arquivo da chave" = "Elige el archivo de la clave";
 "Escolher arquivo…" = "Elegir archivo…";
-"Esta chave PEM está protegida por senha num formato que o Chaves não abre. Converta-a com: ssh-keygen -p -f arquivo" = "Esta clave PEM está protegida con contraseña en un formato que Keys no abre. Conviértela con: ssh-keygen -p -f archivo";
+"Esta chave PEM está protegida por senha num formato que o Keys não abre. Converta-a com: ssh-keygen -p -f arquivo" = "Esta clave PEM está protegida con contraseña en un formato que Keys no abre. Conviértela con: ssh-keygen -p -f archivo";
 "Esta chave está protegida por uma frase-senha." = "Esta clave está protegida con una frase de contraseña.";
 "Esta chave já está no cofre, em %@, como %@." = "Esta clave ya está en la bóveda, en %@, como %@.";
 "Esta chave não está mais no projeto." = "Esta clave ya no está en el proyecto.";
-"Esta chave pede rodadas demais para abrir a frase-senha; o Chaves recusa para não travar." = "Esta clave pide demasiadas rondas para abrir la frase de contraseña; Keys la rechaza para no bloquearse.";
-"Esta chave usa a cifra chacha20-poly1305, que o Chaves não abre. Troque a frase-senha com: ssh-keygen -p -Z aes256-ctr -f arquivo" = "Esta clave usa el cifrado chacha20-poly1305, que Keys no abre. Cambia la frase de contraseña con: ssh-keygen -p -Z aes256-ctr -f archivo";
+"Esta chave pede rodadas demais para abrir a frase-senha; o Keys recusa para não travar." = "Esta clave pide demasiadas rondas para abrir la frase de contraseña; Keys la rechaza para no bloquearse.";
+"Esta chave usa a cifra chacha20-poly1305, que o Keys não abre. Troque a frase-senha com: ssh-keygen -p -Z aes256-ctr -f arquivo" = "Esta clave usa el cifrado chacha20-poly1305, que Keys no abre. Cambia la frase de contraseña con: ssh-keygen -p -Z aes256-ctr -f archivo";
 "Exportar a chave privada" = "Exportar la clave privada";
 "Formato" = "Formato";
 "Frase-senha (recomendada)" = "Frase de contraseña (recomendada)";
@@ -526,14 +525,14 @@
 "Nenhuma chave ainda" = "Ninguna clave todavía";
 "Nome da chave" = "Nombre de la clave";
 "Nome, como GitHub pessoal ou Deploy produção" = "Nombre, como GitHub personal o Deploy producción";
-"Não é uma chave que o Chaves reconheça, ou o arquivo está danificado." = "No es una clave que Keys reconozca, o el archivo está dañado.";
-"O Chaves ainda não aceita este tipo de chave (%@)." = "Keys aún no acepta este tipo de clave (%@).";
-"O arquivo original continua no disco. Depois de usar a chave pelo Chaves, apague-o ou gire a chave." = "El archivo original sigue en el disco. Cuando uses la clave desde Keys, bórralo o rota la clave.";
+"Não é uma chave que o Keys reconheça, ou o arquivo está danificado." = "No es una clave que Keys reconozca, o el archivo está dañado.";
+"O Keys ainda não aceita este tipo de chave (%@)." = "Keys aún no acepta este tipo de clave (%@).";
+"O arquivo original continua no disco. Depois de usar a chave pelo Keys, apague-o ou gire a chave." = "El archivo original sigue en el disco. Cuando uses la clave desde Keys, bórralo o rota la clave.";
 "O bloco público, para compartilhar. A parte privada nunca entra nele." = "El bloque público, para compartir. La parte privada nunca entra en él.";
 "O chaveiro com as chaves privadas deste cofre não está na pasta do cofre. Elas voltam por um backup com senha." = "El llavero con las claves privadas de esta bóveda no está en la carpeta de la bóveda. Vuelven con un respaldo con contraseña.";
 "O chaveiro das chaves privadas está danificado ou foi alterado; as chaves privadas não podem ser usadas." = "El llavero de las claves privadas está dañado o fue alterado; las claves privadas no se pueden usar.";
 "O chaveiro desta pasta é de outro cofre; as chaves privadas dele não foram usadas." = "El llavero de esta carpeta es de otra bóveda; sus claves privadas no se usaron.";
-"O chaveiro foi salvo por uma versão mais nova do Chaves. Atualize o app para usar as chaves privadas." = "El llavero lo guardó una versión más nueva de Keys. Actualiza la app para usar las claves privadas.";
+"O chaveiro foi salvo por uma versão mais nova do Keys. Atualize o app para usar as chaves privadas." = "El llavero lo guardó una versión más nueva de Keys. Actualiza la app para usar las claves privadas.";
 "O chaveiro não pôde ser aberto, então nenhuma chave privada foi guardada." = "No se pudo abrir el llavero, así que no se guardó ninguna clave privada.";
 "Onde ela está cadastrada, para que serve" = "Dónde está registrada, para qué sirve";
 "OpenSSH (.pub)" = "OpenSSH (.pub)";
@@ -565,12 +564,12 @@
 "Só pública" = "Solo pública";
 "Texto" = "Texto";
 "Titular" = "Titular";
-"Uma cópia fora do Chaves deixa de ter a proteção dele. Prefira o formato do OpenSSH com uma frase-senha." = "Una copia fuera de Keys pierde su protección. Prefiere el formato de OpenSSH con una frase de contraseña.";
+"Uma cópia fora do Keys deixa de ter a proteção dele. Prefira o formato do OpenSSH com uma frase-senha." = "Una copia fuera de Keys pierde su protección. Prefiere el formato de OpenSSH con una frase de contraseña.";
 "age (pós-quântica)" = "age (poscuántica)";
 "exportar a chave privada %@" = "exportar la clave privada %@";
 "incluir as chaves privadas no backup" = "incluir las claves privadas en el respaldo";
 "mostrar a chave privada %@" = "mostrar la clave privada %@";
-"Chaves (as guardadas no cofre, não o app)" = "Claves";
+"Chaves" = "Claves";
 "A chave privada guardada não é a desta chave pública. Ela não foi usada." = "La clave privada guardada no es la de esta clave pública. No se usó.";
 
 /* SSH agent */
@@ -593,7 +592,7 @@
 "Definir SSH_AUTH_SOCK para apps e para a assinatura do Git" = "Definir SSH_AUTH_SOCK para apps y para la firma de Git";
 "Desligado, mas um agente ainda responde no socket." = "Apagado, pero un agente todavía responde en el socket.";
 "Desligado." = "Apagado.";
-"Disponível só no Chaves instalado (Keys.app)." = "Disponible solo en la app instalada (Keys.app).";
+"Disponível só no Keys instalado (Keys.app)." = "Disponible solo en la app instalada (Keys.app).";
 "Entrar em servidores" = "Entrar en servidores";
 "Esperando sua permissão em Ajustes do Sistema › Geral › Itens de Início." = "Esperando tu permiso en Ajustes del Sistema › General › Ítems de inicio.";
 "Hosts" = "Hosts";
@@ -602,17 +601,17 @@
 "Ligado, iniciando…" = "Encendido, iniciando…";
 "Ligar o agente SSH" = "Encender el agente SSH";
 "Nenhum pedido ainda." = "Ningún pedido todavía.";
-"O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent. Desligar o agente desfaz isso." = "Claves escribe ~/.ssh/keys.conf y pone “Include keys.conf” al principio de ~/.ssh/config. Como en ssh_config vale el primer valor, el agente de Claves pasa delante de otros IdentityAgent. Apagar el agente lo deshace.";
+"O Keys escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Keys passa à frente de outros IdentityAgent. Desligar o agente desfaz isso." = "Keys escribe ~/.ssh/keys.conf y pone “Include keys.conf” al principio de ~/.ssh/config. Como en ssh_config vale el primer valor, el agente de Keys pasa delante de otros IdentityAgent. Apagar el agente lo deshace.";
 "O caminho do socket do agente é longo demais." = "La ruta del socket del agente es demasiado larga.";
 "O socket do agente não pôde ser aberto: %@" = "No se pudo abrir el socket del agente: %@";
-"O ssh e o git pedem a assinatura ao Chaves, que mostra a chave, o host e o programa e pede Touch ID. A chave privada nunca vai para ~/.ssh." = "ssh y git piden la firma a Claves, que muestra la clave, el host y el programa y pide Touch ID. La clave privada nunca va a ~/.ssh.";
-"O ssh já usa o agente do Chaves." = "ssh ya usa el agente de Claves.";
-"O ssh, o git e o scp pedem as assinaturas ao Chaves, com Touch ID, sem arquivo de chave privada em ~/.ssh. Funciona com o cofre trancado: o agente abre só o chaveiro, nunca o cofre." = "ssh, git y scp piden las firmas a Claves, con Touch ID, sin archivo de clave privada en ~/.ssh. Funciona con la bóveda cerrada: el agente abre solo el llavero, nunca la bóveda.";
+"O ssh e o git pedem a assinatura ao Keys, que mostra a chave, o host e o programa e pede Touch ID. A chave privada nunca vai para ~/.ssh." = "ssh y git piden la firma a Keys, que muestra la clave, el host y el programa y pide Touch ID. La clave privada nunca va a ~/.ssh.";
+"O ssh já usa o agente do Keys." = "ssh ya usa el agente de Keys.";
+"O ssh, o git e o scp pedem as assinaturas ao Keys, com Touch ID, sem arquivo de chave privada em ~/.ssh. Funciona com o cofre trancado: o agente abre só o chaveiro, nunca o cofre." = "ssh, git y scp piden las firmas a Keys, con Touch ID, sin archivo de clave privada en ~/.ssh. Funciona con la bóveda cerrada: el agente abre solo el llavero, nunca la bóveda.";
 "O ssh-keygen (que o Git usa para assinar), o Tower e o VS Code leem SSH_AUTH_SOCK, não o ~/.ssh/config. Vale para apps abertos depois de ligar." = "ssh-keygen (con el que Git firma), Tower y VS Code leen SSH_AUTH_SOCK, no ~/.ssh/config. Vale para apps abiertas después de encenderlo.";
-"O ~/.ssh/config é um link, então o Chaves não o edita. Ponha esta linha no topo do arquivo de verdade:" = "~/.ssh/config es un enlace, así que Claves no lo edita. Pon esta línea al principio del archivo real:";
+"O ~/.ssh/config é um link, então o Keys não o edita. Ponha esta linha no topo do arquivo de verdade:" = "~/.ssh/config es un enlace, así que Keys no lo edita. Pon esta línea al principio del archivo real:";
 "Onde o ssh encontra o agente" = "Dónde ssh encuentra el agente";
 "Os dois" = "Los dos";
-"Outro agente do Chaves já está rodando." = "Ya hay otro agente de Claves en marcha.";
+"Outro agente do Keys já está rodando." = "Ya hay otro agente de Keys en marcha.";
 "Para o Git assinar com esta chave, o ssh-keygen precisa achar o agente: ligue o SSH_AUTH_SOCK nos Ajustes do agente." = "Para que Git firme con esta clave, ssh-keygen tiene que encontrar el agente: enciende SSH_AUTH_SOCK en los ajustes del agente.";
 "Permitir o agente encaminhado (ssh -A) através desses hosts" = "Permitir el agente reenviado (ssh -A) a través de estos hosts";
 "Qualquer um" = "Cualquiera";
@@ -629,6 +628,6 @@
 "Depois de um Touch ID, o mesmo programa, no mesmo app, entra no mesmo host sem perguntar até o tempo acabar, a tela travar ou o Mac dormir. Cada entrada assim aparece numa notificação." = "Tras un Touch ID, el mismo programa, en la misma app, entra en el mismo host sin preguntar hasta que se acabe el tiempo, se bloquee la pantalla o el Mac duerma. Cada entrada así aparece en una notificación.";
 "github.com ou host:porta" = "github.com o host:puerto";
 "host desconhecido (%@)" = "host desconocido (%@)";
-"O chaveiro no disco era uma cópia mais antiga do que a última que o Chaves gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "El llavero en el disco era una copia más antigua que la última que guardó Claves. Las claves que habías quitado se quitaron de nuevo; revisa las reglas del agente SSH de cada clave.";
+"O chaveiro no disco era uma cópia mais antiga do que a última que o Keys gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "El llavero en el disco era una copia más antigua que la última que guardó Keys. Las claves que habías quitado se quitaron de nuevo; revisa las reglas del agente SSH de cada clave.";
 "keys.conf criado" = "keys.conf creado";
 "Criar o keys.conf" = "Crear keys.conf";

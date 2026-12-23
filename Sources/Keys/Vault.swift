@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import LocalAuthentication
 import SwiftUI
 
 /// The vault while the app runs: locked, or open with its projects in memory. Every change is
@@ -59,7 +60,8 @@ final class Vault: ObservableObject {
     enum SaveStatus: Equatable {
         case idle, saving, saved, failed
     }
-    /// The lock screen asks for Touch ID by itself once per launch; after a lock it waits for a click.
+    /// Without a sensor to wait at (see UnlockControls), the lock screen opens the system's window
+    /// by itself once per launch; after a lock that waits for a click.
     var askedOnLaunch = false
     /// `--sample` (and `--snapshot`) open a made-up vault in memory, for screenshots and UI work.
     /// Nothing is saved and it never locks.
@@ -259,7 +261,9 @@ final class Vault: ObservableObject {
         }
     }
 
-    func unlock() async {
+    /// `touch` is a context a finger on the sensor already approved (see TouchWait); without it
+    /// the system's window asks.
+    func unlock(touch: LAContext? = nil) async {
         guard state == .locked, !isUnlocking, !isSample else { return }
         isUnlocking = true
         defer { isUnlocking = false }
@@ -275,7 +279,7 @@ final class Vault: ObservableObject {
             let handle = try deviceKey.handle(for: file.recipient)
             // The keyring opens with the same Touch ID, when there is one and its key is here.
             let found = findKeyring()
-            let unlocked = try await deviceKey.unlock(handle, also: found.handle, reason: localized("destrancar o cofre"))
+            let unlocked = try await deviceKey.unlock(handle, also: found.handle, reason: localized("destrancar o cofre"), touch: touch)
             let key = try file.unwrapKey(with: unlocked.key)
             let contents = try Self.decode(file.open(with: key))
             self.file = waiting?.lastSaved ?? file
@@ -293,14 +297,36 @@ final class Vault: ObservableObject {
             if let selection, !projects.contains(where: { $0.id == selection }) { self.selection = nil }
             startAutoLock()
             scheduleBreachCheck(after: 2)
-        } catch let error as KeychainAccessError {
+        } catch {
+            unlockFailed(error)
+        }
+    }
+
+    /// Whether a finger could open the vault, looked at before the sensor waits for one: no touch
+    /// opens a vault made for another key. Says why when it can't, as `unlock` would.
+    func checkBeforeTouch() -> Bool {
+        guard state == .locked, !isUnlocking, !isSample else { return false }
+        do {
+            let file = try unsaved?.sealed ?? VaultFile.read(from: fileURL)
+            _ = try deviceKey.handle(for: file.recipient)
+            return true
+        } catch {
+            unlockFailed(error)
+            return false
+        }
+    }
+
+    private func unlockFailed(_ error: Error) {
+        switch error {
+        case let error as KeychainAccessError:
             keyAccessFailed = true
             problem = error.localizedDescription
-        } catch let error as VaultError where error != .newerVersion {
+        case let error as VaultError where error != .newerVersion:
             state = .unreadable(error.localizedDescription)
-        } catch where DeviceKey.isCancellation(error) {
+        case _ where DeviceKey.isCancellation(error):
             // Dismissing the prompt is not a problem worth reporting.
-        } catch {
+            break
+        default:
             problem = error.localizedDescription
         }
     }

@@ -217,9 +217,9 @@ enum VaultError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notAVault:
-            localized("O arquivo do cofre não é um cofre do Chaves.")
+            localized("O arquivo do cofre não é um cofre do Keys.")
         case .newerVersion:
-            localized("Este cofre foi salvo por uma versão mais nova do Chaves. Atualize o app para abri-lo.")
+            localized("Este cofre foi salvo por uma versão mais nova do Keys. Atualize o app para abri-lo.")
         case .otherDeviceKey:
             localized("Este cofre foi trancado com outra chave: ele foi criado em outro Mac ou a chave deste Mac foi trocada. Para trazê-lo, importe um backup feito no Mac de origem.")
         case .damaged:
@@ -229,7 +229,7 @@ enum VaultError: LocalizedError, Equatable {
         case .unusableDeviceKey:
             localized("A chave deste cofre está no Keychain, mas o Secure Enclave deste Mac não a aceita. Se o cofre veio de outro Mac, importe um backup feito lá.")
         case .noSecureEnclave:
-            localized("Este Mac não tem Secure Enclave, que o Chaves usa para guardar a chave do cofre.")
+            localized("Este Mac não tem Secure Enclave, que o Keys usa para guardar a chave do cofre.")
         case .vaultExists:
             localized("Já existe um cofre nesta pasta, e nada foi sobrescrito. Destranque-o para continuar.")
         }

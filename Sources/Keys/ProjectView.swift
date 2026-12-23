@@ -10,7 +10,7 @@ enum ProjectSection: String, CaseIterable, Identifiable {
         case .all: localized("Tudo")
         case .credentials: localized("Acessos")
         case .variables: localized("Variáveis")
-        case .keys: localized("Chaves (as guardadas no cofre, não o app)")
+        case .keys: localized("Chaves")
         case .links: localized("Links")
         case .context: localized("Contexto")
         }

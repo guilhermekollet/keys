@@ -55,7 +55,7 @@ struct AgentRulesCard: View {
     }
 
     private var hint: String {
-        localized("O ssh e o git pedem a assinatura ao Chaves, que mostra a chave, o host e o programa e pede Touch ID. A chave privada nunca vai para ~/.ssh.")
+        localized("O ssh e o git pedem a assinatura ao Keys, que mostra a chave, o host e o programa e pede Touch ID. A chave privada nunca vai para ~/.ssh.")
     }
 
     private var hosts: some View {
@@ -199,7 +199,7 @@ struct AgentSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Card(localized("Agente SSH"), hint: localized("O ssh, o git e o scp pedem as assinaturas ao Chaves, com Touch ID, sem arquivo de chave privada em ~/.ssh. Funciona com o cofre trancado: o agente abre só o chaveiro, nunca o cofre.")) {
+            Card(localized("Agente SSH"), hint: localized("O ssh, o git e o scp pedem as assinaturas ao Keys, com Touch ID, sem arquivo de chave privada em ~/.ssh. Funciona com o cofre trancado: o agente abre só o chaveiro, nunca o cofre.")) {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(localized("Ligar o agente SSH"), isOn: Binding(get: { status == .on || status == .needsApproval }, set: turn))
                         .toggleStyle(.switch)
@@ -215,19 +215,19 @@ struct AgentSettings: View {
                 }
             }
 
-            Card(localized("Onde o ssh encontra o agente"), hint: localized("O Chaves escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Chaves passa à frente de outros IdentityAgent. Desligar o agente desfaz isso.")) {
+            Card(localized("Onde o ssh encontra o agente"), hint: localized("O Keys escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Keys passa à frente de outros IdentityAgent. Desligar o agente desfaz isso.")) {
                 VStack(alignment: .leading, spacing: 10) {
                     switch configState {
                     case .set:
                         HStack {
-                            Label(localized("O ssh já usa o agente do Chaves."), systemImage: "checkmark.circle")
+                            Label(localized("O ssh já usa o agente do Keys."), systemImage: "checkmark.circle")
                                 .font(.system(size: 12))
                             Spacer()
                             Button(localized("Desfazer")) { run { try config.remove() } }
                                 .buttonStyle(PillButtonStyle(prominent: false))
                         }
                     case .linkedConfig:
-                        Text(localized("O ~/.ssh/config é um link, então o Chaves não o edita. Ponha esta linha no topo do arquivo de verdade:"))
+                        Text(localized("O ~/.ssh/config é um link, então o Keys não o edita. Ponha esta linha no topo do arquivo de verdade:"))
                             .font(.system(size: 11.5))
                         HStack {
                             Text(SSHConfigSetup.includeLine)
@@ -295,7 +295,7 @@ struct AgentSettings: View {
 
     private var statusText: String {
         switch status {
-        case .unavailable: localized("Disponível só no Chaves instalado (Keys.app).")
+        case .unavailable: localized("Disponível só no Keys instalado (Keys.app).")
         case .needsApproval: localized("Esperando sua permissão em Ajustes do Sistema › Geral › Itens de Início.")
         case .off: running ? localized("Desligado, mas um agente ainda responde no socket.") : localized("Desligado.")
         case .on: running ? localized("Ligado, em ~/.keys/agent.sock.") : localized("Ligado, iniciando…")

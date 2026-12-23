@@ -38,7 +38,7 @@ final class AgentServer: @unchecked Sendable {
             switch self {
             case .unsafeFolder(let path): localized("A pasta \(path) não é só sua; o agente não a usa.")
             case .pathTooLong: localized("O caminho do socket do agente é longo demais.")
-            case .alreadyRunning: localized("Outro agente do Chaves já está rodando.")
+            case .alreadyRunning: localized("Outro agente do Keys já está rodando.")
             case .socket(let reason): localized("O socket do agente não pôde ser aberto: \(reason)")
             }
         }

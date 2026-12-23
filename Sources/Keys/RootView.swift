@@ -65,10 +65,6 @@ struct LockScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             shown = true
-            if vault.state == .locked && !vault.askedOnLaunch {
-                vault.askedOnLaunch = true
-                Task { await vault.unlock() }
-            }
         }
         .sheet(item: $importing) { file in ImportBackupSheet(file: file) }
         .confirmationDialog(localized("Começar um cofre novo?"), isPresented: $confirmingNewVault) {
@@ -80,7 +76,7 @@ struct LockScreen: View {
 
     private var title: String {
         switch vault.state {
-        case .new: localized("Boas-vindas ao Chaves")
+        case .new: localized("Boas-vindas ao Keys")
         case .unreadable: localized("O cofre não abre aqui")
         default: appName
         }
@@ -134,21 +130,10 @@ struct LockScreen: View {
                 .font(.system(size: 14))
                 .foregroundStyle(Theme.muted)
                 .padding(.top, 8)
-            Button {
-                Task { await vault.unlock() }
-            } label: {
-                if vault.keyAccessFailed {
-                    Label(localized("Tentar de novo"), systemImage: "arrow.clockwise")
-                } else {
-                    Label(localized("Destrancar com Touch ID"), systemImage: "touchid")
-                }
-            }
-            .buttonStyle(PillButtonStyle(large: true))
-            .keyboardShortcut(.defaultAction)
-            .disabled(vault.isUnlocking)
-            .padding(.top, 28)
+            UnlockControls()
+                .padding(.top, 28)
             if vault.hasUnsavedEdits {
-                Text(localized("As últimas alterações ainda não foram salvas. Deixe o Chaves aberto: elas estão criptografadas na memória e ele continua tentando salvar."))
+                Text(localized("As últimas alterações ainda não foram salvas. Deixe o Keys aberto: elas estão criptografadas na memória e ele continua tentando salvar."))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)

@@ -116,7 +116,7 @@ struct KeysRow: View {
                     .foregroundStyle(Theme.paper.opacity(0.8))
                     .frame(width: 32, height: 32)
                     .background(Theme.paper.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                Text(localized("Chaves (as guardadas no cofre, não o app)"))
+                Text(localized("Chaves"))
                     .font(.system(size: 14, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Theme.paper : Theme.paper.opacity(0.85))
                 Spacer(minLength: 0)
@@ -152,7 +152,7 @@ struct AllKeysView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(localized("Chaves (as guardadas no cofre, não o app)"))
+                    Text(localized("Chaves"))
                         .font(Theme.display(26))
                     Text(localized("Chaves SSH, de age e PGP e certificados de todos os projetos."))
                         .font(.system(size: 13))
@@ -203,7 +203,7 @@ struct AllKeysView: View {
         .sheet(item: Binding(get: { opened.map { OpenedKey(project: $0.project, key: $0.key) } }, set: { opened = $0.map { ($0.project, $0.key) } })) { item in
             KeyDetailSheet(projectID: item.project, keyID: item.key)
         }
-        .navigationTitle(localized("Chaves (as guardadas no cofre, não o app)"))
+        .navigationTitle(localized("Chaves"))
     }
 
     private struct OpenedKey: Identifiable {
@@ -576,7 +576,7 @@ struct ExportKeySheet: View {
                         .keyboardShortcut(.defaultAction)
                 }
             } else {
-                Text(localized("Uma cópia fora do Chaves deixa de ter a proteção dele. Prefira o formato do OpenSSH com uma frase-senha."))
+                Text(localized("Uma cópia fora do Keys deixa de ter a proteção dele. Prefira o formato do OpenSSH com uma frase-senha."))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -824,7 +824,7 @@ struct ImportKeySheet: View {
                     }
                 }
                 if parsed.hasPrivateKey, fileName != nil {
-                    Text(localized("O arquivo original continua no disco. Depois de usar a chave pelo Chaves, apague-o ou gire a chave."))
+                    Text(localized("O arquivo original continua no disco. Depois de usar a chave pelo Keys, apague-o ou gire a chave."))
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)

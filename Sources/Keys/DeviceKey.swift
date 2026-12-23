@@ -146,8 +146,8 @@ struct DeviceKey {
 
     /// The key behind `handle` and, with the same confirmation, the one behind `extra` when it
     /// opens: a key that doesn't (the keyring's, say) is nil and never stops the first.
-    func unlock(_ handle: Data, also extra: Data?, reason: String) async throws -> (key: AgreementKey, extra: AgreementKey?) {
-        let keys = try await enclave.unlock([handle] + (extra.map { [$0] } ?? []), reason: reason)
+    func unlock(_ handle: Data, also extra: Data?, reason: String, touch: LAContext? = nil) async throws -> (key: AgreementKey, extra: AgreementKey?) {
+        let keys = try await enclave.unlock([handle] + (extra.map { [$0] } ?? []), reason: reason, touch: touch)
         guard let first = keys.first ?? nil else { throw VaultError.unusableDeviceKey }
         return (first, keys.count > 1 ? keys[1] : nil)
     }
@@ -174,8 +174,9 @@ protocol KeyEnclave {
     func makeKey() throws -> (handle: Data, key: AgreementKey)
     func publicKey(of handle: Data) throws -> Data
     /// The keys behind `handles`, after one confirmation (Touch ID or the Mac's password). The
-    /// first must open; any other that doesn't is nil.
-    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey?]
+    /// first must open; any other that doesn't is nil. `touch` is a context already approved on
+    /// the sensor, which is not asked again.
+    func unlock(_ handles: [Data], reason: String, touch: LAContext?) async throws -> [AgreementKey?]
     /// Asks the person to confirm with Touch ID or the Mac's password, for showing or exporting
     /// a private key.
     func confirm(reason: String) async throws
@@ -208,9 +209,11 @@ struct SystemEnclave: KeyEnclave {
 
     /// The authentication context comes along with the keys, so the Secure Enclave doesn't ask
     /// again when the vault key and the keyring's secrets key are unwrapped.
-    func unlock(_ handles: [Data], reason: String) async throws -> [AgreementKey?] {
-        let context = LAContext()
-        try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+    func unlock(_ handles: [Data], reason: String, touch: LAContext?) async throws -> [AgreementKey?] {
+        let context = touch ?? LAContext()
+        if touch == nil {
+            try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+        }
         return try handles.enumerated().map { index, handle in
             if index == 0 {
                 return try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: handle, authenticationContext: context)
@@ -270,7 +273,7 @@ struct KeychainAccessError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         let reason = SecCopyErrorMessageString(status, nil) as String? ?? String(status)
-        return localized("O Chaves não conseguiu ler a chave do cofre no Keychain. Nada foi apagado: desbloqueie o Keychain ou permita o acesso e tente de novo. (\(reason))")
+        return localized("O Keys não conseguiu ler a chave do cofre no Keychain. Nada foi apagado: desbloqueie o Keychain ou permita o acesso e tente de novo. (\(reason))")
     }
 }
 
