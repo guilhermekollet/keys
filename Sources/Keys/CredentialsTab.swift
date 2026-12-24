@@ -115,12 +115,16 @@ struct CredentialRow: View {
     }
 }
 
-/// An access's picture or, without one, its icon on its tinted tile.
+/// An access's picture or, without one, its icon on its tinted tile. While its site's icon is on
+/// its way, a ring turns in the icon's place; if none comes, the icon is back.
 struct CredentialIcon: View {
     let credential: Credential
     var size: CGFloat = 28
     /// Follows the project the access is in (see ProjectView).
     @Environment(\.iconStyle) private var style
+    @Environment(\.loadingIcons) private var loadingIcons
+
+    private var loading: Bool { loadingIcons.contains(credential.id) }
 
     var body: some View {
         ZStack {
@@ -131,12 +135,41 @@ struct CredentialIcon: View {
                 Image(systemName: credential.displaySymbol)
                     .iconStyle(style, size: size * 0.46)
                     .foregroundStyle(Theme.accent)
+                    .opacity(loading ? 0 : 1)
                     .frame(width: size, height: size)
                     .background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+                    .overlay { if loading { LoadingRing(size: size * 0.5).transition(.opacity) } }
             }
         }
-        // A site's icon arrives a moment after the access is saved.
+        // A site's icon arrives a moment after its address is typed.
         .animation(.easeOut(duration: 0.25), value: credential.image)
+        .animation(.easeOut(duration: 0.2), value: loading)
+    }
+}
+
+/// A ring that turns while something is on its way. With reduced motion it stays still and
+/// breathes instead.
+private struct LoadingRing: View {
+    let size: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let width = max(1.5, size * 0.11)
+        TimelineView(.animation) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                Circle().stroke(Theme.accent.opacity(0.18), lineWidth: width)
+                Circle()
+                    .trim(from: 0, to: 0.28)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .rotationEffect(.degrees(reduceMotion ? -90 : time.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360))
+            }
+            .opacity(reduceMotion ? 0.65 + 0.35 * sin(time * 3) : 1)
+        }
+        .padding(width / 2)
+        .frame(width: size, height: size)
+        .accessibilityElement()
+        .accessibilityLabel(localized("Baixando o ícone…"))
     }
 }
 
@@ -165,6 +198,9 @@ struct CredentialEditor: View {
     @State private var editing = false
     /// The access as it was when editing began, for Cancel.
     @State private var before: Credential?
+    /// The address whose site's icon was last seen to.
+    @State private var settledURL = ""
+    @FocusState private var addressFocused: Bool
     @State private var revealed = false
     @State private var generator = PasswordGenerator()
     @State private var showsGenerator = false
@@ -209,9 +245,7 @@ struct CredentialEditor: View {
             if credential.isEmpty || startsEditing { beginEditing() }
         }
         // Closed, or gone to another access, in the middle of editing: that ends it too.
-        .onDisappear {
-            if let before { vault.addressChanged(of: before.id, from: before.url) }
-        }
+        .onDisappear(perform: settleAddress)
     }
 
     // MARK: Reading
@@ -319,6 +353,9 @@ struct CredentialEditor: View {
                         TextField("https://", text: $credential.url)
                             .textFieldStyle(.plain)
                             .font(.system(size: 12.5, design: .monospaced))
+                            .focused($addressFocused)
+                            // Left with an address in it, it brings its site's icon right away.
+                            .onChange(of: addressFocused) { if !addressFocused { settleAddress() } }
                     }
                     RowDivider()
                     row(localized("Usuário")) {
@@ -369,7 +406,15 @@ struct CredentialEditor: View {
 
     private func beginEditing() {
         before = credential
+        settledURL = credential.url
         withAnimation(.easeOut(duration: 0.18)) { editing = true }
+    }
+
+    /// Asks for the icon of the address typed so far, once per address.
+    private func settleAddress() {
+        guard let before, let url = vault.address(of: before.id) else { return }
+        vault.addressChanged(of: before.id, from: settledURL)
+        settledURL = url
     }
 
     /// Back to reading, keeping the changes.
@@ -377,7 +422,7 @@ struct CredentialEditor: View {
         // Any change counts as an edit for "Edited…", not only the password's (Cancel brings
         // back what was there, so it changes nothing).
         if let before, before != credential { credential.updatedAt = Date() }
-        if let before { vault.addressChanged(of: before.id, from: before.url) }
+        settleAddress()
         before = nil
         revealed = false
         // A new access closed without anything in it isn't kept (see ProjectView).
@@ -388,6 +433,8 @@ struct CredentialEditor: View {
     /// Puts back the access as it was when editing began.
     private func cancelEditing() {
         if let before {
+            vault.stopIcon(of: before.id)
+            settledURL = before.url
             credential = before
             // Putting the password back stamps the access as just edited (see `body`); it wasn't.
             DispatchQueue.main.async {

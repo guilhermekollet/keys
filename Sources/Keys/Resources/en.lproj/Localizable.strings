@@ -639,7 +639,7 @@
 "Preencha o endereço do acesso para baixar o ícone do site, ou solte uma imagem aqui." = "Fill in the access's address to get the site's icon, or drop an image here.";
 "Adicione um link ao projeto para baixar o ícone do site dele, ou solte uma imagem aqui." = "Add a link to the project to get its site's icon, or drop an image here.";
 "Ícones dos sites" = "Site icons";
-"Baixar o ícone ao salvar um endereço" = "Get the icon when an address is saved";
+"Baixar o ícone ao preencher um endereço" = "Get the icon when an address is filled in";
 "Baixar os que faltam" = "Get the missing ones";
 "%lld de %lld sites" = "%lld of %lld sites";
 "1 acesso ganhou ícone" = "1 access got an icon";

@@ -301,6 +301,8 @@ extension Image {
 extension EnvironmentValues {
     /// The open project's icon style, which its accesses' icons follow.
     @Entry var iconStyle = Project.IconStyle.line
+    /// The accesses whose site's icon is on its way.
+    @Entry var loadingIcons: Set<Credential.ID> = []
 }
 
 extension Theme {

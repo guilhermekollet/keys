@@ -125,6 +125,15 @@ enum Snapshot {
         if let credential = vault.projects.flatMap(\.credentials).first(where: { $0.image != nil }) {
             await draw(CredentialSymbolPicker(credential: .constant(credential)).environmentObject(vault), size: nil, to: folder, name: "access-icon-picker")
         }
+        // An access whose site's icon is on its way, at the sizes the app shows it.
+        let waiting = Credential(kind: .website, title: "Vercel")
+        let icons = HStack(spacing: 18) {
+            ForEach([28, 40, 56], id: \.self) { size in
+                CredentialIcon(credential: waiting, size: size).environment(\.loadingIcons, [waiting.id])
+                CredentialIcon(credential: waiting, size: size)
+            }
+        }
+        await draw(icons.padding(20).background(Theme.ink), size: nil, to: folder, name: "access-icon-loading")
         await draw(ProjectLookPicker(symbol: .constant("cart"), tint: .constant(.amber), style: .constant(.bold), image: .constant(nil), sites: vault.projects.flatMap(\.linkedSites)).environmentObject(vault), size: nil, to: folder, name: "look-picker")
         let styles = HStack(spacing: 18) {
             ForEach(Project.IconStyle.allCases) { style in

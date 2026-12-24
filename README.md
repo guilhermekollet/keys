@@ -54,7 +54,8 @@ Its icon is a solid key pointing down.
   button to add any of them. The context stays pinned above it and folds to a line.
 - **Accesses** open with a click in a panel floating on the right, where they're edited as you
   type, with a password generator and an icon of your choice (or the one for its kind).
-- **Site icons**: saving an access's address brings its site's own icon, asked straight from the
+- **Site icons**: an access's address brings its site's own icon as soon as you leave the field (a
+  ring turns in its place meanwhile, and the usual icon is back if none comes), asked straight from the
   site, or pick or drop an image of yours. Projects take a picture too, or the icon of a site they
   link to. Both live in the encrypted vault, so they show offline and go along in backups.
   **Ajustes › Geral** (Settings › General) gets every missing one at once, or turns this off.

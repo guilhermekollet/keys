@@ -157,7 +157,10 @@ struct SaveStatusView: View {
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(color)
             .labelStyle(.titleAndIcon)
-            .transition(.opacity)
             .fixedSize()
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(Theme.paper.opacity(0.07), in: Capsule())
+            .transition(.opacity)
     }
 }

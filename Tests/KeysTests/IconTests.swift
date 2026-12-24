@@ -249,6 +249,34 @@ struct VaultIconTests {
         #expect(vault.iconSites == ["own"])
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: ["a.com", "without.com"])
+    func anAccessShowsItsIconIsOnItsWayUntilItComesOrNot(site: String) async {
+        let sites = FakeSites.plain(["a.com"], holding: true)
+        let vault = Vault.holding([Credential(title: "x", url: "https://\(site)"), Credential(title: "y")], sites: sites)
+        let id = vault.projects[0].credentials[0].id
+        #expect(vault.loadingIcons.isEmpty)
+        vault.addressChanged(of: id, from: "")
+        #expect(vault.loadingIcons == [id])
+        while !vault.loadingIcons.isEmpty { sites.release(); await Task.yield() }
+        #expect(vault.iconSites == [site == "a.com" ? "a.com" : "-", "-"])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func anUndoneEditDropsItsIcon() async {
+        let sites = FakeSites.plain(["a.com"], holding: true)
+        let vault = Vault.holding([Credential(title: "x", url: "https://a.com")], sites: sites)
+        let id = vault.projects[0].credentials[0].id
+        vault.addressChanged(of: id, from: "")
+        let download = vault.iconDownloads[id]
+        while !sites.isHolding { await Task.yield() }
+        vault.stopIcon(of: id)
+        #expect(vault.loadingIcons.isEmpty)
+        let ended = Task { await download?.value; return true }
+        // Whatever it still asks is answered, so it can end.
+        for _ in 0..<200 { sites.release(); try? await Task.sleep(for: .milliseconds(2)) }
+        #expect(await ended.value)
+        #expect(vault.iconSites == ["-"])
+    }
+
     @Test func missingIconsAreAskedOncePerSite() async {
         let sites = FakeSites.plain(["a.com", "b.com"])
         let vault = Vault.holding([
