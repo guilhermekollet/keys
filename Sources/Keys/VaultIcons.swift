@@ -12,7 +12,7 @@ enum MissingIcons: Equatable {
 extension Vault {
     /// After an access's address was edited: an icon of the site it was on goes, and the new
     /// site's is asked for, unless the person chose the access's icon or turned this off. Called
-    /// when editing ends, never while typing: "vercel.co" is somebody else's site.
+    /// when the address field is left or editing ends, never while typing: "vercel.co" is somebody else's site.
     func addressChanged(of id: Credential.ID, from old: String) {
         guard state == .unlocked, let credential = credential(id) else { return }
         let site = SiteIcon.site(of: credential.url)
@@ -31,6 +31,16 @@ extension Vault {
             // Without an answer nothing changes: it keeps its kind's icon.
             if let icon { give(icon, of: site) { $0.id == id } }
         }
+    }
+
+    /// The accesses whose icon is on its way, which show it (see CredentialIcon).
+    var loadingIcons: Set<Credential.ID> { Set(iconDownloads.keys) }
+
+    func address(of id: Credential.ID) -> String? { credential(id)?.url }
+
+    /// Drops the icon on its way to an access, whose edit was undone.
+    func stopIcon(of id: Credential.ID) {
+        iconDownloads.removeValue(forKey: id)?.cancel()
     }
 
     /// The accesses in use without an icon of their own, by the site to ask.

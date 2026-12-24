@@ -224,7 +224,7 @@ struct SiteIconsGroup: View {
     var body: some View {
         SettingsGroup(localized("Ícones dos sites")) {
             SettingsSwitch(
-                localized("Baixar o ícone ao salvar um endereço"),
+                localized("Baixar o ícone ao preencher um endereço"),
                 detail: localized("O pedido vai direto ao site, por HTTPS e sem cookies. Nunca leva o resto do endereço, o usuário ou a senha."),
                 isOn: $siteIcons
             )

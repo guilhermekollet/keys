@@ -434,7 +434,7 @@ final class Vault: ObservableObject {
     /// Where sites' icons are asked for; tests put a fake here.
     var iconFetcher: SiteIcon.Fetcher = SiteIcon.Service()
     /// The icons on their way (see VaultIcons), given up on when the vault locks.
-    var iconDownloads: [UUID: Task<Void, Never>] = [:]
+    @Published var iconDownloads: [UUID: Task<Void, Never>] = [:]
     /// How the download of every missing icon is going, for Settings.
     @Published var missingIcons = MissingIcons.idle
 

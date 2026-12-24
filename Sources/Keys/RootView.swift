@@ -195,6 +195,7 @@ struct MainView: View {
             // What was just copied or deleted, at the foot of the window.
             .overlay(alignment: .bottom) { ToastOverlay() }
         }
+        .environment(\.loadingIcons, vault.loadingIcons)
         // Beside the window's controls, outside the sidebar, so it is still there to bring it back.
         .background(LeadingTitlebarAccessory {
             HStack(spacing: 2) {
@@ -221,6 +222,8 @@ struct MainView: View {
             ToolbarItem {
                 SaveStatusView()
             }
+            // In a capsule of its own: the buttons' one fits icons, and left the text on its edge.
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem {
                 Button { vault.addProject() } label: {
                     Label(localized("Novo projeto"), systemImage: "plus")
