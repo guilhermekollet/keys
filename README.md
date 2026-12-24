@@ -194,8 +194,8 @@ by its path.
 
 ### Moving to another Mac
 
-1. On the old Mac, **Ajustes › Backup e migração › Exportar backup…** (Settings › Backup and moving
-   to another Mac › Export backup…). Choose a long password; the app writes a `.keys-backup` file.
+1. On the old Mac, **Ajustes › Cofre e backup › Exportar…** (Settings › Vault and backup ›
+   Export…). Choose a long password; the app writes a `.keys-backup` file.
 2. Take the file to the new Mac (AirDrop, a USB drive, iCloud Drive: it's useless without the
    password).
 3. On the new Mac, open the app and choose **Tenho um backup de outro Mac** (I have a backup from
@@ -268,9 +268,9 @@ without Touch ID or permission to record the screen. The translucent sidebar and
 blank in those drawings; everything else is as on screen.
 
 Keys shares Mara AI's design: near-black and off-white, with the text color itself as the contrast
-color (white on the dark look, black on the light one), the system font, pill-shaped buttons, icon
-tabs and a solid key as its mark. It follows the Mac's light or dark mode, or the one picked in
-**Ajustes › Aparência**. The tokens and shared controls are in
+color (white on the dark look, black on the light one), the system font, pill-shaped buttons and
+a solid key as its mark. It follows the Mac's light or dark mode, or the one picked in
+**Ajustes › Geral**. The tokens and shared controls are in
 `Sources/Keys/Theme.swift`.
 
 ## Project layout

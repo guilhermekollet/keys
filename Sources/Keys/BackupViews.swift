@@ -19,27 +19,29 @@ func chooseBackupFile() -> BackupFile? {
     return BackupFile(url: url)
 }
 
-/// Settings' card for taking the vault to another Mac: export a backup, import one.
-struct BackupCard: View {
+/// Taking the vault to another Mac, in Settings: export a backup, import one.
+struct BackupGroup: View {
     @EnvironmentObject private var vault: Vault
     @AppStorage(Preferences.lastBackupKey) private var lastBackup: Double = 0
     @State private var exporting = false
     @State private var importing: BackupFile?
 
     var body: some View {
-        Card(localized("Backup e migração"), hint: localized("Para levar o cofre a outro Mac, ou guardar uma cópia fora deste caso ele se perca. O backup é protegido por uma senha que você escolhe e que não fica guardada.")) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Button(localized("Exportar backup…")) { exporting = true }
-                    Button(localized("Importar backup…")) { importing = chooseBackupFile() }
-                }
-                .buttonStyle(PillButtonStyle(prominent: false))
-                .disabled(vault.state != .unlocked)
-                Text(status)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.muted)
+        SettingsGroup(localized("Outro Mac"), note: status) {
+            SettingsRow(
+                localized("Exportar backup"),
+                detail: localized("Leva o cofre a outro Mac ou guarda uma cópia fora deste. É protegido por uma senha que você escolhe e que não fica guardada.")
+            ) {
+                Button(localized("Exportar…")) { exporting = true }
+            }
+            SettingsRow(
+                localized("Importar backup"),
+                detail: localized("Os projetos do arquivo entram no cofre. Um que já existe fica com a versão alterada por último; nada é apagado.")
+            ) {
+                Button(localized("Importar…")) { importing = chooseBackupFile() }
             }
         }
+        .disabled(vault.state != .unlocked)
         .sheet(isPresented: $exporting) { ExportBackupSheet() }
         .sheet(item: $importing) { file in ImportBackupSheet(file: file) }
     }

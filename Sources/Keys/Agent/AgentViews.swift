@@ -198,97 +198,106 @@ struct AgentSettings: View {
     private let config = SSHConfigSetup()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Card(localized("Agente SSH"), hint: localized("O ssh, o git e o scp pedem as assinaturas ao Keys, com Touch ID, sem arquivo de chave privada em ~/.ssh. Funciona com o cofre trancado: o agente abre só o chaveiro, nunca o cofre.")) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle(localized("Ligar o agente SSH"), isOn: Binding(get: { status == .on || status == .needsApproval }, set: turn))
-                        .toggleStyle(.switch)
-                        .tint(Theme.paper.opacity(0.55))
-                        .disabled(status == .unavailable)
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 7) {
+                SettingsGroup {
+                    SettingsSwitch(
+                        localized("Ligar o agente SSH"),
+                        detail: localized("O ssh, o git e o scp pedem as assinaturas ao Keys, com Touch ID, sem arquivo de chave privada em ~/.ssh. Funciona com o cofre trancado: o agente abre só o chaveiro, nunca o cofre."),
+                        isOn: Binding(get: { agentOn }, set: turn)
+                    )
+                    .disabled(status == .unavailable)
+                    if status == .needsApproval {
+                        SettingsRow(localized("Falta a sua permissão"), detail: statusText) {
+                            Button(localized("Abrir Itens de Início")) { AgentSetup.openLoginItems() }
+                        }
+                    }
+                }
+                if status != .needsApproval {
                     Label(statusText, systemImage: running ? "checkmark.circle" : "circle.dashed")
                         .font(.system(size: 11.5))
                         .foregroundStyle(Theme.muted)
-                    if status == .needsApproval {
-                        Button(localized("Abrir Itens de Início")) { AgentSetup.openLoginItems() }
-                            .buttonStyle(PillButtonStyle(prominent: false))
-                    }
+                        .padding(.horizontal, SettingsRowMetrics.inset)
+                }
+                if let problem {
+                    Text(problem)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, SettingsRowMetrics.inset)
                 }
             }
 
-            Card(localized("Onde o ssh encontra o agente"), hint: localized("O Keys escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Keys passa à frente de outros IdentityAgent. Desligar o agente desfaz isso.")) {
-                VStack(alignment: .leading, spacing: 10) {
-                    switch configState {
-                    case .set:
-                        HStack {
-                            Label(localized("O ssh já usa o agente do Keys."), systemImage: "checkmark.circle")
-                                .font(.system(size: 12))
-                            Spacer()
-                            Button(localized("Desfazer")) { run { try config.remove() } }
-                                .buttonStyle(PillButtonStyle(prominent: false))
+            SettingsGroup(localized("Como o ssh encontra o agente")) {
+                switch configState {
+                case .set:
+                    SettingsRow(localized("O ssh já usa o agente do Keys."), detail: configDetail) {
+                        Button(localized("Desfazer")) { run { try config.remove() } }
+                    }
+                case .linkedConfig:
+                    SettingsRow(
+                        localized("Configurar o ssh"),
+                        detail: localized("O ~/.ssh/config é um link, então o Keys não o edita. Ponha esta linha no topo do arquivo de verdade:")
+                    ) {
+                        // The line reads ~/.ssh/keys.conf, which only the app writes.
+                        if config.hasConf {
+                            Label(localized("keys.conf criado"), systemImage: "checkmark.circle")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Theme.muted)
+                        } else {
+                            Button(localized("Criar o keys.conf")) { run { try config.apply() } }
                         }
-                    case .linkedConfig:
-                        Text(localized("O ~/.ssh/config é um link, então o Keys não o edita. Ponha esta linha no topo do arquivo de verdade:"))
-                            .font(.system(size: 11.5))
-                        HStack {
-                            Text(SSHConfigSetup.includeLine)
-                                .font(.system(size: 11.5, design: .monospaced))
-                                .textSelection(.enabled)
-                            CopyButton(value: SSHConfigSetup.includeLine)
-                            Spacer()
-                            // The line reads ~/.ssh/keys.conf, which only the app writes.
-                            if config.hasConf {
-                                Label(localized("keys.conf criado"), systemImage: "checkmark.circle")
-                                    .font(.system(size: 11.5))
-                                    .foregroundStyle(Theme.muted)
-                            } else {
-                                Button(localized("Criar o keys.conf")) { run { try config.apply() } }
-                                    .buttonStyle(PillButtonStyle(prominent: false))
-                            }
-                        }
-                    case .notSet:
-                        Button(localized("Configurar o ssh")) { run { try config.apply() } }
-                            .buttonStyle(PillButtonStyle())
+                    }
+                    HStack {
+                        Text(SSHConfigSetup.includeLine)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .textSelection(.enabled)
+                        Spacer()
+                        CopyButton(value: SSHConfigSetup.includeLine)
+                    }
+                    .padding(.vertical, 7)
+                case .notSet:
+                    SettingsRow(localized("Configurar o ssh"), detail: configDetail) {
+                        Button(localized("Configurar")) { run { try config.apply() } }
                             .disabled(!agentOn)
                     }
-                    Toggle(localized("Definir SSH_AUTH_SOCK para apps e para a assinatura do Git"), isOn: $setsAuthSock)
-                        .toggleStyle(.switch)
-                        .tint(Theme.paper.opacity(0.55))
-                        // Pointing apps at an agent that isn't running would only cut them off
-                        // from the one they used.
-                        .disabled(!agentOn && !setsAuthSock)
-                        .help(localized("O ssh-keygen (que o Git usa para assinar), o Tower e o VS Code leem SSH_AUTH_SOCK, não o ~/.ssh/config. Vale para apps abertos depois de ligar."))
-                        .onChange(of: setsAuthSock) { _, on in
-                            UserDefaults.standard.set(on, forKey: AgentEnvironment.preferenceKey)
-                            if on { AgentEnvironment.setOn() } else { AgentEnvironment.setOff() }
-                        }
+                }
+                SettingsSwitch(
+                    localized("Definir SSH_AUTH_SOCK"),
+                    detail: localized("Para a assinatura do Git, o Tower e o VS Code, que não leem o ~/.ssh/config. Vale para apps abertos depois de ligar."),
+                    isOn: $setsAuthSock
+                )
+                // Pointing apps at an agent that isn't running would only cut them off from the
+                // one they used.
+                .disabled(!agentOn && !setsAuthSock)
+                .onChange(of: setsAuthSock) { _, on in
+                    UserDefaults.standard.set(on, forKey: AgentEnvironment.preferenceKey)
+                    if on { AgentEnvironment.setOn() } else { AgentEnvironment.setOff() }
                 }
             }
 
-            Card(localized("Registro"), hint: localized("Cada pedido de assinatura: quando, qual programa, qual chave, para onde e o que foi decidido. Fica fora do cofre e não guarda chaves nem o que foi assinado.")) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if records.isEmpty {
-                        Text(localized("Nenhum pedido ainda."))
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.muted)
-                    }
-                    ForEach(Array(records.prefix(20).enumerated()), id: \.offset) { _, record in
-                        AgentRecordRow(record: record)
-                    }
+            SettingsGroup(localized("Registro")) {
+                SettingsRow(
+                    records.isEmpty ? localized("Nenhum pedido ainda") : localized("Últimos pedidos"),
+                    detail: localized("Quando, qual programa, qual chave, para onde e o que foi decidido. Fica fora do cofre e não guarda chaves nem o que foi assinado.")
+                ) {
                     Button(localized("Mostrar no Finder")) {
                         NSWorkspace.shared.activateFileViewerSelecting([AgentLog.defaultURL])
                     }
-                    .buttonStyle(PillButtonStyle(prominent: false))
                     .disabled(records.isEmpty)
                 }
-            }
-
-            if let problem {
-                Text(problem)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.orange)
+                ForEach(Array(records.prefix(20).enumerated()), id: \.offset) { _, record in
+                    AgentRecordRow(record: record)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                }
             }
         }
         .task { await refresh() }
+    }
+
+    private var configDetail: String {
+        localized("O Keys escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config, à frente de outros agentes. Desligar o agente desfaz isso.")
     }
 
     private var agentOn: Bool { status == .on || status == .needsApproval }

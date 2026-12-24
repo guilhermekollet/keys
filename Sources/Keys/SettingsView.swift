@@ -2,22 +2,26 @@ import SwiftUI
 
 let settingsWindowID = "settings"
 
-/// Settings, laid out like Mara's: a title with icon tabs, then a card per subject.
+/// Settings: the sections by name in a sidebar, as in the main window, and the open one beside it.
 struct SettingsView: View {
+    static let size = CGSize(width: 720, height: 560)
+
     @State private var tab: Tab
 
-    /// `tab` opens Settings on another tab (used by Snapshot).
+    /// `tab` opens Settings on another section (used by Snapshot).
     init(tab: Tab = .general) {
         _tab = State(initialValue: tab)
     }
 
     enum Tab: CaseIterable, Identifiable {
-        case general, agent, archived
+        case general, security, vault, agent, archived
         var id: Self { self }
 
         var title: String {
             switch self {
             case .general: localized("Geral")
+            case .security: localized("Segurança")
+            case .vault: localized("Cofre e backup")
             case .agent: localized("Agente SSH")
             case .archived: localized("Arquivados")
             }
@@ -26,6 +30,8 @@ struct SettingsView: View {
         var symbol: String {
             switch self {
             case .general: "gearshape"
+            case .security: "lock"
+            case .vault: "externaldrive"
             case .agent: "terminal"
             case .archived: "archivebox"
             }
@@ -33,41 +39,111 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(localized("Ajustes"))
-                    .font(Theme.display(26))
-                Spacer()
-                CapsuleTabs(tabs: Tab.allCases, selection: $tab, title: \.title, symbol: \.symbol)
-            }
-            .padding([.horizontal, .top], 22)
-            .padding(.bottom, 14)
-
-            // The window keeps one size and the content scrolls, as in Mara: resizing a window on
-            // every tab switch has crashed AppKit on macOS 26.
-            ScrollView {
-                Group {
-                    switch tab {
-                    case .general: GeneralSettings()
-                    case .agent: AgentSettings()
-                    case .archived: ArchivedSettings()
+        HStack(spacing: 0) {
+            SettingsSidebar(tab: $tab)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tab.title)
+                    .font(Theme.display(22))
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 22 + SettingsRowMetrics.inset)
+                    .padding(.top, 16)
+                    .padding(.bottom, 14)
+                // The window keeps one size and the content scrolls, as in Mara: resizing a window
+                // on every switch has crashed AppKit on macOS 26.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        switch tab {
+                        case .general: GeneralSettings()
+                        case .security: SecuritySettings()
+                        case .vault: VaultSettings()
+                        case .agent: AgentSettings()
+                        case .archived: ArchivedSettings()
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 22)
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(.horizontal, 22)
-                .padding(.bottom, 22)
+                .scrollBounceBehavior(.basedOnSize)
+                // Each section starts at the top.
+                .id(tab)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            // Each tab starts at the top.
-            .id(tab)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(width: 480, height: 640, alignment: .topLeading)
+        .frame(width: Self.size.width, height: Self.size.height)
         .keysSurface()
     }
 }
 
-/// Security, the vault's file, backups and the app's version.
+/// The sections, under the window's controls, and the app's version at the foot.
+private struct SettingsSidebar: View {
+    @Binding var tab: SettingsView.Tab
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(SettingsView.Tab.allCases) { item in
+                let active = tab == item
+                Button { tab = item } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(width: 18)
+                        Text(item.title)
+                            .font(.system(size: 13, weight: active ? .semibold : .medium))
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 9)
+                    .frame(height: 32)
+                    .background(Theme.paper.opacity(active ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+            Spacer()
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(appName) \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
+                    .foregroundStyle(Theme.muted)
+                Link(localized("Código-fonte no GitHub"), destination: URL(string: "https://github.com/guilhermekollet/keys")!)
+                    .foregroundStyle(Theme.accent)
+            }
+            .font(.system(size: 11.5))
+            .padding(.horizontal, 9)
+        }
+        .padding(.horizontal, 10)
+        // Room for the window's controls, which sit over the sidebar.
+        .padding(.top, 52)
+        .padding(.bottom, 14)
+        .frame(width: 192)
+        .frame(maxHeight: .infinity)
+        .background(Theme.sidebar)
+    }
+}
+
+/// The app's look, its place in the menu bar and the sites' icons.
 private struct GeneralSettings: View {
+    @AppStorage(Preferences.appearanceKey) private var appearance = Preferences.Appearance.system
+    @AppStorage(Preferences.menuBarIconKey) private var showMenuBarIcon = true
+
+    var body: some View {
+        SettingsGroup(localized("Aparência")) {
+            SettingsRow(localized("Tema")) {
+                CapsuleChoice(title: localized("Tema"), choices: Preferences.Appearance.allCases, selection: $appearance, label: \.title)
+            }
+            SettingsSwitch(
+                localized("Mostrar o Keys na barra de menus"),
+                detail: localized("Sem o ícone, o Keys continua aberto no Dock."),
+                isOn: $showMenuBarIcon
+            )
+        }
+        .onChange(of: appearance) { Preferences.applyAppearance() }
+
+        SiteIconsGroup()
+    }
+}
+
+/// When the vault locks, and how passwords are shown, copied and checked.
+private struct SecuritySettings: View {
     @EnvironmentObject private var vault: Vault
     @AppStorage(Preferences.unlockMinutesKey) private var unlockMinutes = 120
     @AppStorage(Preferences.lockMinutesKey) private var lockMinutes = 0
@@ -75,142 +151,89 @@ private struct GeneralSettings: View {
     @AppStorage(Preferences.revealOnHoverKey) private var revealOnHover = true
     @AppStorage(Preferences.checkBreachesKey) private var checkBreaches = true
     @AppStorage(Preferences.clipboardSecondsKey) private var clipboardSeconds = 30
-    @AppStorage(Preferences.appearanceKey) private var appearance = Preferences.Appearance.system
-    @AppStorage(Preferences.menuBarIconKey) private var showMenuBarIcon = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Card(localized("Aparência")) {
-                VStack(alignment: .leading, spacing: 8) {
-                    row(localized("Tema")) {
-                        Picker(localized("Tema"), selection: $appearance) {
-                            ForEach(Preferences.Appearance.allCases) { option in
-                                Text(option.title).tag(option)
-                            }
-                        }
-                    }
-                    Toggle(localized("Mostrar o Keys na barra de menus"), isOn: $showMenuBarIcon)
-                        .toggleStyle(.switch)
-                        .tint(Theme.paper.opacity(0.55))
-                        .controlSize(.small)
-                        .font(.system(size: 12.5))
-                        .help(localized("Sem o ícone, o Keys continua aberto no Dock."))
-                }
-            }
-            .onChange(of: appearance) { Preferences.applyAppearance() }
-
-            Card(localized("Segurança"), hint: localized("Touch ID destranca o cofre pelo tempo escolhido; depois ele tranca e pede de novo. Também tranca quando você fecha o Keys. Senhas e valores secretos copiados não entram no histórico de gerenciadores de área de transferência.")) {
-                VStack(spacing: 8) {
-                    row(localized("Ficar destrancado por")) {
-                        Picker(localized("Ficar destrancado por"), selection: $unlockMinutes) {
-                            ForEach(Preferences.unlockMinuteChoices, id: \.self) { minutes in
-                                Text(Preferences.duration(minutes)).tag(minutes)
-                            }
-                        }
-                    }
-                    row(localized("Trancar antes, sem uso do Mac após")) {
-                        Picker(localized("Trancar antes, sem uso do Mac após"), selection: $lockMinutes) {
-                            ForEach(Preferences.lockMinuteChoices, id: \.self) { minutes in
-                                Text(minutes == 0 ? localized("Nunca") : Preferences.duration(minutes)).tag(minutes)
-                            }
-                        }
-                    }
-                    row(localized("Limpar senhas copiadas após")) {
-                        Picker(localized("Limpar senhas copiadas após"), selection: $clipboardSeconds) {
-                            ForEach(Preferences.clipboardSecondChoices, id: \.self) { seconds in
-                                Text(seconds == 0 ? localized("Nunca") : localized("\(seconds) s")).tag(seconds)
-                            }
-                        }
-                    }
-                    Toggle(localized("Mostrar a senha ao passar o ponteiro"), isOn: $revealOnHover)
-                        .toggleStyle(.switch)
-                        .tint(Theme.paper.opacity(0.55))
-                        .help(localized("Desligue se você compartilha a tela: a senha passa a aparecer só pelo olho."))
-                    Toggle(localized("Verificar se as senhas apareceram em vazamentos"), isOn: $checkBreaches)
-                        .toggleStyle(.switch)
-                        .tint(Theme.paper.opacity(0.55))
-                        .help(localized("Consulta o Have I Been Pwned enviando só os 5 primeiros caracteres do hash de cada senha. A senha nunca sai do Mac."))
-                        .onChange(of: checkBreaches) { _, on in if on { vault.scheduleBreachCheck(after: 0) } }
-                    Toggle(localized("Trancar quando o Mac dormir ou a tela bloquear"), isOn: $lockOnSleep)
-                        .toggleStyle(.switch)
-                        // A step softer than the contrast color, so the white knob still shows on
-                        // the dark look.
-                        .tint(Theme.paper.opacity(0.55))
-                        .controlSize(.small)
-                        .font(.system(size: 12.5))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-
-            SiteIconsCard()
-
-            Card(localized("Cofre"), hint: localized("O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave. O Keys guarda as \(Vault.backupCount) cópias mais recentes, uma por sessão.")) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text((vault.fileURL.path as NSString).abbreviatingWithTildeInPath)
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundStyle(Theme.muted)
-                        .textSelection(.enabled)
-                    HStack(spacing: 8) {
-                        Button(localized("Mostrar no Finder")) {
-                            NSWorkspace.shared.activateFileViewerSelecting([vault.fileURL])
-                        }
-                        .disabled(vault.isSample)
-                        Button(localized("Cópias de segurança")) {
-                            NSWorkspace.shared.open(vault.backupsURL)
-                        }
-                        .disabled(!FileManager.default.fileExists(atPath: vault.backupsURL.path))
-                    }
-                    .buttonStyle(PillButtonStyle(prominent: false))
-                }
-            }
-
-            BackupCard()
-
-            HStack(spacing: 6) {
-                Text("\(appName) \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
-                Text("·")
-                Link(localized("Código-fonte no GitHub"), destination: URL(string: "https://github.com/guilhermekollet/keys")!)
-                    .foregroundStyle(Theme.accent)
-            }
-            .font(.system(size: 11.5))
-            .foregroundStyle(Theme.muted)
+        SettingsGroup(localized("Trancar o cofre"), note: localized("O cofre também tranca quando você encerra o Keys.")) {
+            SettingsMenu(
+                localized("Ficar destrancado por"),
+                detail: localized("Depois desse tempo, o Keys pede o Touch ID de novo."),
+                selection: $unlockMinutes, choices: Preferences.unlockMinuteChoices, label: Preferences.duration
+            )
+            SettingsMenu(
+                localized("Trancar antes, sem uso do Mac após"),
+                selection: $lockMinutes, choices: Preferences.lockMinuteChoices
+            ) { $0 == 0 ? localized("Nunca") : Preferences.duration($0) }
+            SettingsSwitch(localized("Trancar quando o Mac dormir ou a tela bloquear"), isOn: $lockOnSleep)
         }
-    }
 
-    private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack {
-            Text(title)
-                .font(.system(size: 12.5))
-            Spacer()
-            content()
-                .labelsHidden()
-                .fixedSize()
+        SettingsGroup(localized("Senhas")) {
+            SettingsMenu(
+                localized("Limpar senhas copiadas após"),
+                detail: localized("O que você copia não entra no histórico de gerenciadores de área de transferência."),
+                selection: $clipboardSeconds, choices: Preferences.clipboardSecondChoices
+            ) { $0 == 0 ? localized("Nunca") : localized("\($0) s") }
+            SettingsSwitch(
+                localized("Mostrar a senha ao passar o ponteiro"),
+                detail: localized("Desligue se você compartilha a tela: a senha passa a aparecer só pelo olho."),
+                isOn: $revealOnHover
+            )
+            SettingsSwitch(
+                localized("Verificar se as senhas apareceram em vazamentos"),
+                detail: localized("Envia ao Have I Been Pwned só os 5 primeiros caracteres do hash. A senha nunca sai do Mac."),
+                isOn: $checkBreaches
+            )
+            .onChange(of: checkBreaches) { _, on in if on { vault.scheduleBreachCheck(after: 0) } }
         }
     }
 }
 
+/// The vault's file and copies on this Mac, and taking it to another one.
+private struct VaultSettings: View {
+    @EnvironmentObject private var vault: Vault
+
+    var body: some View {
+        SettingsGroup(localized("Neste Mac"), note: localized("O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave.")) {
+            SettingsRow(
+                localized("Arquivo do cofre"),
+                detail: (vault.fileURL.path as NSString).abbreviatingWithTildeInPath,
+                monospacedDetail: true
+            ) {
+                Button(localized("Mostrar no Finder")) {
+                    NSWorkspace.shared.activateFileViewerSelecting([vault.fileURL])
+                }
+                .disabled(vault.isSample)
+            }
+            SettingsRow(
+                localized("Cópias de segurança"),
+                detail: localized("As \(Vault.backupCount) cópias mais recentes, uma por sessão.")
+            ) {
+                Button(localized("Abrir pasta")) { NSWorkspace.shared.open(vault.backupsURL) }
+                    .disabled(!FileManager.default.fileExists(atPath: vault.backupsURL.path))
+            }
+        }
+
+        BackupGroup()
+    }
+}
+
 /// Whether accesses get their site's icon by themselves, and a button for those still without one.
-struct SiteIconsCard: View {
+struct SiteIconsGroup: View {
     @EnvironmentObject private var vault: Vault
     @AppStorage(Preferences.siteIconsKey) private var siteIcons = true
 
     var body: some View {
-        Card(localized("Ícones dos sites"), hint: localized("O Keys pede o ícone direto ao site do acesso, por HTTPS e sem cookies, e guarda no cofre. O site vê só que alguém pediu a página inicial dele, nunca o resto do endereço, o usuário ou a senha.")) {
-            VStack(alignment: .leading, spacing: 10) {
-                Toggle(localized("Baixar o ícone ao salvar um endereço"), isOn: $siteIcons)
-                    .toggleStyle(.switch)
-                    .tint(Theme.paper.opacity(0.55))
-                    .controlSize(.small)
-                    .font(.system(size: 12.5))
+        SettingsGroup(localized("Ícones dos sites")) {
+            SettingsSwitch(
+                localized("Baixar o ícone ao salvar um endereço"),
+                detail: localized("O pedido vai direto ao site, por HTTPS e sem cookies. Nunca leva o resto do endereço, o usuário ou a senha."),
+                isOn: $siteIcons
+            )
+            SettingsRow(status, detail: localized("O Keys pede o ícone a cada site e guarda no cofre.")) {
                 HStack(spacing: 10) {
-                    Button(localized("Baixar os que faltam")) { Task { await vault.downloadMissingIcons() } }
-                        .buttonStyle(PillButtonStyle(prominent: false))
-                        .disabled(isRunning || missing == 0)
                     if isRunning { ProgressView().controlSize(.small) }
-                    Text(status)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Button(localized("Baixar")) { Task { await vault.downloadMissingIcons() } }
+                        .disabled(isRunning || missing == 0)
+                        .accessibilityLabel(localized("Baixar os que faltam"))
                 }
             }
         }
@@ -245,18 +268,17 @@ private struct ArchivedSettings: View {
     @State private var deleting: Project.ID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        Group {
             if vault.state != .unlocked {
                 EmptyTab(symbol: "lock", title: localized("O cofre está trancado."), text: localized("Destranque o cofre para ver os projetos arquivados."))
+                    .padding(.horizontal, SettingsRowMetrics.inset)
             } else if archived.isEmpty {
                 EmptyTab(symbol: "archivebox", title: localized("Nenhum projeto arquivado"), text: localized("Arquive pelo cabeçalho do projeto ou pelo clique direito na barra lateral. O projeto sai da barra lateral, das buscas e da barra de menus, e fica aqui."))
+                    .padding(.horizontal, SettingsRowMetrics.inset)
             } else {
-                Card(hint: localized("Desarquivar devolve o projeto, com os subprojetos, ao lugar de antes. Apagar não tem volta aqui; a cópia de segurança de antes desta sessão continua em Backups.")) {
-                    VStack(spacing: 0) {
-                        ForEach(archived) { project in
-                            if project.id != archived.first?.id { RowDivider() }
-                            ArchivedRow(project: project) { deleting = project.id }
-                        }
+                SettingsGroup(note: localized("Desarquivar devolve o projeto, com os subprojetos, ao lugar de antes. Apagar não tem volta aqui; a cópia de segurança de antes desta sessão continua em Backups.")) {
+                    ForEach(archived) { project in
+                        ArchivedRow(project: project) { deleting = project.id }
                     }
                 }
             }
@@ -322,6 +344,6 @@ private struct ArchivedRow: View {
                 .fixedSize()
             IconButton(symbol: "trash", help: localized("Apagar de vez…"), color: .red.opacity(0.85), action: delete)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 9)
     }
 }

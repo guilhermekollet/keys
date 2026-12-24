@@ -23,8 +23,13 @@ struct KeysApp: App {
         // bar panel and from ⌘, (see KeysCommands).
         Window(localized("Ajustes do Keys"), id: settingsWindowID) {
             SettingsView().environmentObject(vault)
+                // Up under the hidden title bar, whose height macOS adds to the window's.
+                .ignoresSafeArea()
+                .frame(height: SettingsView.size.height - titleBarHeight)
         }
         .windowResizability(.contentSize)
+        // The window's controls sit over the sidebar, as in the main window.
+        .windowStyle(.hiddenTitleBar)
 
         MenuBarExtra(isInserted: $showMenuBarIcon) {
             MenuBarPanel().environmentObject(vault)
@@ -36,6 +41,9 @@ struct KeysApp: App {
 }
 
 let mainWindowID = "main"
+
+/// What a plain title bar takes from the window on this version of macOS.
+@MainActor private let titleBarHeight = NSWindow.frameRect(forContentRect: .zero, styleMask: [.titled]).height
 
 /// The menu bar's commands, where a Mac app keeps them: Settings under the app menu with ⌘,,
 /// a new project in File with ⌘N, and locking the vault with ⇧⌘L.
