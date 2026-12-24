@@ -9,11 +9,15 @@ struct ProjectItemsView: View {
     /// The access open in the project's side panel.
     @Binding var editing: Credential.ID?
     @Binding var deletingCredential: Credential.ID?
+    /// The folder being named, asked for here or in the access's panel.
+    @Binding var folderPrompt: FolderPrompt?
     let moveCredential: (Credential.ID, Project.ID) -> Void
     @State private var query = ""
     /// The key open in a sheet, and the sheets that add one.
     @State private var openKey: KeyItem.ID?
     @State private var addingKey: KeySheet?
+    /// An access over the ones in no folder.
+    @State private var targetsLoose = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -32,6 +36,7 @@ struct ProjectItemsView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+        .folderPrompt($folderPrompt, in: $project) { reveal(.credentials) }
         .sheet(item: $addingKey) { sheet in
             switch sheet {
             case .generate:
@@ -115,7 +120,8 @@ struct ProjectItemsView: View {
 
     private func addMenu(compact: Bool) -> some View {
         Menu {
-            Button(localized("Novo acesso"), systemImage: "key", action: newCredential)
+            Button(localized("Novo acesso"), systemImage: "key") { newCredential() }
+            Button(localized("Nova pasta…"), systemImage: "folder.badge.plus") { folderPrompt = .new(nil) }
             Button(localized("Nova variável"), systemImage: "curlybraces", action: newVariable)
             Button(localized("Novo ambiente"), systemImage: "square.stack.3d.up", action: newEnvironment)
             Button(localized("Novo link"), systemImage: "link", action: newLink)
@@ -197,7 +203,7 @@ struct ProjectItemsView: View {
     @ViewBuilder
     private var items: some View {
         let searching = !Search.words(query).isEmpty
-        let credentials = project.credentials.filter { $0.matches(query) }
+        let credentials = project.credentials.filter { project.matches($0, query) }
         let environments = project.environments.filter { environment in
             !searching || environment.variables.contains { $0.matches(query) }
         }
@@ -208,23 +214,15 @@ struct ProjectItemsView: View {
         let showsKeys = filter == .all || filter == .keys
         let showsLinks = filter == .all || filter == .links
 
-        if filter == .all && !searching && count(.all) == 0 {
+        if filter == .all && !searching && count(.all) == 0 && project.folders.isEmpty {
             EmptyTab(symbol: "tray", title: localized("Nada por aqui ainda"), text: localized("Os acessos, as variáveis de ambiente, as chaves e os links do projeto aparecem aqui. Use Adicionar para começar."))
         } else {
-            if showsCredentials && (!credentials.isEmpty || (filter == .credentials && !searching)) {
+            if showsCredentials && (!credentials.isEmpty || (!searching && (filter == .credentials || !project.folders.isEmpty))) {
                 section(localized("Acessos"), count: credentials.count) {
-                    if credentials.isEmpty {
+                    if credentials.isEmpty && project.folders.isEmpty {
                         EmptyTab(symbol: "key", title: localized("Nenhum acesso"), text: localized("Painéis, bancos de dados, servidores e chaves de API do projeto."))
                     } else {
-                        CredentialsSection(
-                            credentials: credentials,
-                            selected: editing,
-                            open: { editing = $0 },
-                            destinations: { vault.projects.credentialDestinations(from: project.id) },
-                            move: moveCredential,
-                            duplicate: { vault.duplicateCredential($0, from: project.id, to: $1) },
-                            delete: { deletingCredential = $0 }
-                        )
+                        folders(credentials, searching: searching)
                     }
                 }
             }
@@ -276,6 +274,57 @@ struct ProjectItemsView: View {
         }
     }
 
+    /// The accesses found, those in no folder first, then each folder by name. A search shows only
+    /// the folders it finds something in.
+    private func folders(_ found: [Credential], searching: Bool) -> some View {
+        let loose = found.filter { project.folder(of: $0) == nil }
+        return VStack(alignment: .leading, spacing: 16) {
+            if !loose.isEmpty {
+                rows(loose)
+                    .accessDrop(targeted: $targetsLoose) { project.putCredential($0, in: nil) }
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Theme.accent.opacity(targetsLoose && !project.folders.isEmpty ? 0.5 : 0), lineWidth: 1.5)
+                    )
+            }
+            ForEach(project.sortedFolders) { folder in
+                let members = found.filter { $0.folderID == folder.id }
+                if !searching || !members.isEmpty {
+                    FolderSection(
+                        folder: folder,
+                        count: members.count,
+                        searching: searching,
+                        folded: Binding(
+                            get: { vault.foldedFolders.contains(folder.id) },
+                            set: { if $0 { vault.foldedFolders.insert(folder.id) } else { vault.foldedFolders.remove(folder.id) } }
+                        ),
+                        add: { newCredential(in: folder.id) },
+                        rename: { folderPrompt = .rename(folder.id) },
+                        delete: { vault.deleteFolder(folder.id, from: project.id) },
+                        drop: { project.putCredential($0, in: folder.id) }
+                    ) {
+                        rows(members)
+                    }
+                }
+            }
+        }
+    }
+
+    private func rows(_ credentials: [Credential]) -> some View {
+        CredentialsSection(
+            credentials: credentials,
+            selected: editing,
+            open: { editing = $0 },
+            destinations: { vault.projects.credentialDestinations(from: project.id) },
+            move: moveCredential,
+            duplicate: { vault.duplicateCredential($0, from: project.id, to: $1) },
+            folders: project.sortedFolders,
+            put: { id, folder in withAnimation(.easeInOut(duration: 0.2)) { _ = project.putCredential(id, in: folder) } },
+            putInNewFolder: { folderPrompt = .new($0) },
+            delete: { deletingCredential = $0 }
+        )
+    }
+
     /// A kind of item under its name. The name only shows with everything listed: with one kind
     /// picked, the chip above already says it.
     private func section<Content: View>(_ title: String, count: Int, @ViewBuilder content: () -> Content) -> some View {
@@ -303,8 +352,9 @@ struct ProjectItemsView: View {
         if filter != .all && filter != section { vault.section = section }
     }
 
-    private func newCredential() {
-        let credential = Credential()
+    private func newCredential(in folder: CredentialFolder.ID? = nil) {
+        let credential = Credential(folderID: folder)
+        if let folder { vault.foldedFolders.remove(folder) }
         project.credentials.append(credential)
         reveal(.credentials)
         editing = credential.id

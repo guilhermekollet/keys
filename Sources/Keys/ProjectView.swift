@@ -28,13 +28,14 @@ struct ProjectView: View {
     @State private var deletingCredential: Credential.ID?
     /// An access opened from elsewhere to be changed: its panel opens on the fields.
     @State private var editOnOpen: Credential.ID?
+    @State private var folderPrompt: FolderPrompt?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ProjectHeader(project: $project)
                 .padding(.horizontal, 24)
                 .padding(.top, 22)
-            ProjectItemsView(project: $project, editing: $editing, deletingCredential: $deletingCredential, moveCredential: move)
+            ProjectItemsView(project: $project, editing: $editing, deletingCredential: $deletingCredential, folderPrompt: $folderPrompt, moveCredential: move)
                 // Whatever the list holds, it fits the room left and never makes the window's
                 // content taller than the window (which pushed the sidebar and the header off
                 // screen once). It scrolls instead.
@@ -55,6 +56,8 @@ struct ProjectView: View {
                     destinations: { vault.projects.credentialDestinations(from: project.id) },
                     move: { move(id, to: $0) },
                     duplicate: { vault.duplicateCredential(id, from: project.id, to: $0) },
+                    folders: project.sortedFolders,
+                    putInNewFolder: { folderPrompt = .new(id) },
                     startsEditing: editOnOpen == id,
                     concerns: PasswordReview.review(vault.projects).first { $0.id == id }?.concerns ?? []
                 ) {
@@ -74,7 +77,9 @@ struct ProjectView: View {
         .animation(.smooth(duration: 0.25), value: editing == nil)
         // An access asked to open from elsewhere (a copy just made, from its notice) opens here.
         .onChange(of: vault.credentialToOpen, initial: true) { _, id in
-            guard let id, project.credentials.contains(where: { $0.id == id }) else { return }
+            guard let id, let credential = project.credentials.first(where: { $0.id == id }) else { return }
+            // Seen in the list too, behind its panel.
+            if let folder = credential.folderID { vault.foldedFolders.remove(folder) }
             editOnOpen = vault.openForEditing ? id : nil
             editing = id
             vault.credentialToOpen = nil

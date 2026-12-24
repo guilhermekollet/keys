@@ -5,6 +5,8 @@ import KeysCore
 enum SampleVault {
     static var projects: [Project] {
         let now = Date()
+        let infrastructure = CredentialFolder(name: "Infraestrutura")
+        let marketing = CredentialFolder(name: "Marketing")
         var projects = [
             Project(
                 name: "Loja Aurora",
@@ -49,8 +51,9 @@ enum SampleVault {
                 ],
                 credentials: [
                     Credential(kind: .website, title: "Vercel", url: "https://vercel.com/login", username: "dev@example.com", password: "sample-password-1", image: icon(.systemIndigo, site: "vercel.com")),
-                    Credential(kind: .database, title: "Postgres de produção", url: "postgres://db.example.supabase.co:5432/postgres", username: "postgres", password: "sample-password-2"),
+                    Credential(kind: .database, title: "Postgres de produção", url: "postgres://db.example.supabase.co:5432/postgres", username: "postgres", password: "sample-password-2", folderID: infrastructure.id),
                 ],
+                folders: [infrastructure, marketing],
                 updatedAt: now
             ),
             Project(

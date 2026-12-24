@@ -58,8 +58,11 @@ Its icon is a solid key pointing down.
   site, or pick or drop an image of yours. Projects take a picture too, or the icon of a site they
   link to. Both live in the encrypted vault, so they show offline and go along in backups.
   **Ajustes › Geral** (Settings › General) gets every missing one at once, or turns this off.
-- **Move an access** to any other project or subproject in use, from its right-click menu or the
-  folder button in its panel. Merging a backup keeps it only where it was last moved to.
+- **Folders** group a project's accesses: create one from the add button, drag accesses onto it or
+  use **Move to folder**, and fold it to a line. Deleting a folder keeps its accesses. For
+  folders inside folders, use subprojects.
+- **Move an access** to any other project or subproject in use, from its right-click menu or **More**
+  in its panel. Merging a backup keeps it only where it was last moved to.
 - **Context**: free Markdown text for how to run it, how it's deployed, where things are, the
   decisions taken, gotchas and who to ask. An outline gets you started.
 - The project's folder on your Mac, opened in Finder or Terminal with one click.
@@ -280,6 +283,8 @@ Sources/Keys/
   BackupViews.swift        Exporting and importing backups
   DeviceKey.swift          The Secure Enclave keys and their add-only handles in the Keychain
   Models.swift             Projects, environments, variables, accesses, search
+  Folders.swift            Folders of accesses inside a project
+  FolderViews.swift        A folder in the project's list, its menus and naming it
   DotEnv.swift             Reading and writing .env files
   PasswordGenerator.swift  Random passwords
   SiteIcon.swift           Finds a site's own icon, asking only the site

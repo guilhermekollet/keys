@@ -30,6 +30,19 @@
     <true/>
     <key>LSHasLocalizedDisplayName</key>
     <true/>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.guilhermekollet.keys.access</string>
+            <key>UTTypeDescription</key>
+            <string>Access being moved inside Keys</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+        </dict>
+    </array>
     <key>NSHumanReadableCopyright</key>
     <string>© 2026 Guilherme Kollet. MIT License.</string>
 </dict>

@@ -12,6 +12,10 @@ struct CredentialsSection: View {
     let move: (Credential.ID, Project.ID) -> Void
     /// Puts a copy of the access in another project; the original stays.
     var duplicate: (Credential.ID, Project.ID) -> Void = { _, _ in }
+    /// The project's folders, and putting an access in one, in none (nil) or in a new one.
+    let folders: [CredentialFolder]
+    let put: (Credential.ID, CredentialFolder.ID?) -> Void
+    let putInNewFolder: (Credential.ID) -> Void
     let delete: (Credential.ID) -> Void
 
     var body: some View {
@@ -20,8 +24,18 @@ struct CredentialsSection: View {
                 ForEach(credentials) { credential in
                     if credential.id != credentials.first?.id { RowDivider() }
                     CredentialRow(credential: credential, selected: credential.id == selected) { open(credential.id) }
+                        .draggable(DraggedAccess(id: credential.id))
                         .contextMenu {
                             Button(localized("Abrir")) { open(credential.id) }
+                            Menu(localized("Mover para a pasta")) {
+                                FolderDestinations(
+                                    folders: folders,
+                                    current: folders.first { $0.id == credential.folderID }?.id,
+                                    put: { put(credential.id, $0) },
+                                    create: { putInNewFolder(credential.id) }
+                                )
+                            }
+                            .disabled(credential.isEmpty)
                             Menu(localized("Mover para")) {
                                 CredentialDestinations(destinations: destinations) { move(credential.id, $0) }
                             }
@@ -140,6 +154,9 @@ struct CredentialEditor: View {
     let destinations: () -> [CredentialDestination]
     let move: (Project.ID) -> Void
     var duplicate: (Project.ID) -> Void = { _ in }
+    /// The project's folders, and asking the name of a new one to put the access in.
+    var folders: [CredentialFolder] = []
+    var putInNewFolder: () -> Void = {}
     /// Opens on the fields, for the screenshots `--snapshot` takes.
     var startsEditing = false
     /// Why the password review suggests changing this access's password, if it does.
@@ -283,6 +300,20 @@ struct CredentialEditor: View {
                             .textFieldStyle(.plain)
                             .font(.system(size: 12.5))
                     }
+                    if !folders.isEmpty {
+                        RowDivider()
+                        row(localized("Pasta")) {
+                            Picker(localized("Pasta"), selection: folder) {
+                                Text(localized("Sem pasta")).tag(CredentialFolder.ID?.none)
+                                ForEach(folders) { Label($0.displayName, systemImage: "folder").tag(Optional($0.id)) }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .buttonStyle(.plain)
+                            .fixedSize()
+                            Spacer(minLength: 0)
+                        }
+                    }
                     RowDivider()
                     row(localized("Endereço")) {
                         TextField("https://", text: $credential.url)
@@ -401,8 +432,20 @@ struct CredentialEditor: View {
         return url
     }
 
+    /// The folder it is in; one that no longer exists reads as none.
+    private var folder: Binding<CredentialFolder.ID?> {
+        Binding(
+            get: { folders.first { $0.id == credential.folderID }?.id },
+            set: { credential.folderID = $0 }
+        )
+    }
+
     private var moreMenu: some View {
         Menu {
+            Menu(localized("Mover para a pasta")) {
+                FolderDestinations(folders: folders, current: folder.wrappedValue, put: { folder.wrappedValue = $0 }, create: putInNewFolder)
+            }
+            .disabled(credential.isEmpty)
             Menu(localized("Mover para")) {
                 CredentialDestinations(destinations: destinations, move: move)
             }
