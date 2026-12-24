@@ -294,6 +294,8 @@
 "Usar o do tipo" = "Use the kind's";
 "Aparência" = "Appearance";
 "Tema" = "Theme";
+"Mostrar o Keys na barra de menus" = "Show Keys in the menu bar";
+"Sem o ícone, o Keys continua aberto no Dock." = "Without the icon, Keys stays open in the Dock.";
 "Igual ao sistema" = "Same as the system";
 "Claro" = "Light";
 "Escuro" = "Dark";

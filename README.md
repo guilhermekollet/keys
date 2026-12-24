@@ -229,7 +229,8 @@ open build/Keys.app
 
 On first launch, click **Criar cofre** (Create vault). From then on Keys opens with Touch ID (or the
 Mac's password, on a Mac without Touch ID or with the lid closed). It lives in the Dock and in the
-menu bar; closing the window keeps it in the menu bar.
+menu bar; closing the window keeps it open. **Mostrar o Keys na barra de menus** (Show Keys in the menu
+bar), in **Ajustes**, takes the icon out of the menu bar and leaves Keys in the Dock.
 
 On a MacBook with a notch, menu bar icons that don't fit are hidden behind it. Keys asks for a
 place near the clock the first time; if it's still hidden, hold <kbd>⌘</kbd> and drag a few other

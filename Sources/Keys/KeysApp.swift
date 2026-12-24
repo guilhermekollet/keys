@@ -4,6 +4,7 @@ import SwiftUI
 struct KeysApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var vault = Vault.shared
+    @AppStorage(Preferences.menuBarIconKey) private var showMenuBarIcon = true
 
     init() {
         Preferences.register()
@@ -25,7 +26,7 @@ struct KeysApp: App {
         }
         .windowResizability(.contentSize)
 
-        MenuBarExtra {
+        MenuBarExtra(isInserted: $showMenuBarIcon) {
             MenuBarPanel().environmentObject(vault)
         } label: {
             Image(nsImage: Theme.menuBarIcon)
@@ -60,7 +61,8 @@ struct KeysCommands: Commands {
     }
 }
 
-/// Keeps the app in the menu bar after its window closes, and saves before quitting.
+/// Keeps the app open after its window closes (in the Dock, and in the menu bar if its icon is
+/// there), and saves before quitting.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
