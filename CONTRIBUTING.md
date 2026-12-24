@@ -53,7 +53,8 @@ branch you build has `DeviceKey.customFolderService` first.
 - **Check it builds and the tests pass**: `swift build` (with only the Command Line Tools,
   `SDKROOT="$(scripts/sdk.sh)" swift build`) and `scripts/test.sh`. For UI changes,
   include the screens drawn by `build/Keys.app/Contents/MacOS/Keys --snapshot <folder>`.
-- **Security is the feature**: nothing leaves the Mac, and secrets never reach disk unencrypted
+- **Security is the feature**: nothing in the vault leaves the Mac (see SECURITY.md for the two
+  requests the app makes), and secrets never reach disk unencrypted
   unless the person exports them. Call out any change that touches the vault, the keys or the
   clipboard.
 

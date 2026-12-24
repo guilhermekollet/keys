@@ -28,6 +28,8 @@ struct Project: Codable, Identifiable, Hashable {
     var id = UUID()
     var name: String
     var symbol = "shippingbox"
+    /// A picture shown instead of the symbol: a site's icon or one the person picked.
+    var image: IconImage?
     /// One line on what the project is.
     var summary = ""
     var tags: [String] = []
@@ -139,6 +141,8 @@ struct Credential: Codable, Identifiable, Hashable {
     var notes = ""
     /// The icon picked for this access; without one it shows its kind's.
     var symbol: String?
+    /// A picture shown instead of the icon: the site's own or one the person picked.
+    var image: IconImage?
     var updatedAt = Date()
     /// When it last moved to another project, so merging a backup knows which place is current.
     /// Nil while it's where it was created.
@@ -169,7 +173,7 @@ struct Credential: Codable, Identifiable, Hashable {
         title.isEmpty && url.isEmpty && username.isEmpty && password.isEmpty && notes.isEmpty && recoveryCodes.isEmpty
     }
 
-    /// The icon shown for this access.
+    /// The icon shown for this access when it has no picture.
     var displaySymbol: String { symbol ?? kind.symbol }
 
     /// A line the access's panel shows when read: what it holds there, and whether that is secret.
@@ -583,6 +587,8 @@ extension Project {
         id = try container.value(.id, or: UUID())
         name = try container.value(.name, or: "")
         symbol = try container.value(.symbol, or: fallback.symbol)
+        // One that can't be used is left out: an icon must never keep a vault from opening.
+        image = try? container.decodeIfPresent(IconImage.self, forKey: .image)
         summary = try container.value(.summary, or: "")
         tags = try container.value(.tags, or: [])
         context = try container.value(.context, or: "")
@@ -658,6 +664,7 @@ extension Credential {
         password = try container.value(.password, or: "")
         notes = try container.value(.notes, or: "")
         symbol = try? container.decodeIfPresent(String.self, forKey: .symbol)
+        image = try? container.decodeIfPresent(IconImage.self, forKey: .image)
         updatedAt = try container.value(.updatedAt, or: Date())
         movedAt = try container.decodeIfPresent(Date.self, forKey: .movedAt)
         recoveryCodes = try container.value(.recoveryCodes, or: [])

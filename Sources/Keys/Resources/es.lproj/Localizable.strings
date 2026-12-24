@@ -633,3 +633,31 @@
 "O chaveiro no disco era uma cópia mais antiga do que a última que o Keys gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "El llavero en el disco era una copia más antigua que la última que guardó Keys. Las claves que habías quitado se quitaron de nuevo; revisa las reglas del agente SSH de cada clave.";
 "keys.conf criado" = "keys.conf creado";
 "Criar o keys.conf" = "Crear keys.conf";
+
+/* Icons */
+"O Keys não conseguiu abrir este arquivo como imagem. Use PNG, JPEG, HEIC, WebP, GIF, TIFF ou ICO." = "Keys no pudo abrir este archivo como imagen. Usa PNG, JPEG, HEIC, WebP, GIF, TIFF o ICO.";
+"Esta imagem é grande demais. Use uma de até 40 MB e 50 megapixels." = "Esta imagen es demasiado grande. Usa una de hasta 40 MB y 50 megapíxeles.";
+"%@ não respondeu. Confira o endereço e a conexão, ou escolha uma imagem." = "%@ no respondió. Revisa la dirección y la conexión, o elige una imagen.";
+"%@ não tem um ícone que o Keys consiga usar. Escolha uma imagem." = "%@ no tiene un icono que Keys pueda usar. Elige una imagen.";
+"Imagem" = "Imagen";
+"Remover imagem" = "Quitar imagen";
+"Escolher imagem…" = "Elegir imagen…";
+"Usar imagem" = "Usar imagen";
+"Baixando o ícone…" = "Descargando el icono…";
+"Baixar do site" = "Descargar del sitio";
+"Ou solte uma imagem aqui." = "O suelta una imagen aquí.";
+"Pede o ícone direto a %@, sem enviar o resto do endereço" = "Pide el icono directamente a %@, sin enviar el resto de la dirección";
+"Preencha o endereço do acesso para baixar o ícone do site, ou solte uma imagem aqui." = "Completa la dirección del acceso para descargar el icono del sitio, o suelta una imagen aquí.";
+"Adicione um link ao projeto para baixar o ícone do site dele, ou solte uma imagem aqui." = "Agrega un enlace al proyecto para descargar el icono de su sitio, o suelta una imagen aquí.";
+"Ícones dos sites" = "Iconos de los sitios";
+"O Keys pede o ícone direto ao site do acesso, por HTTPS e sem cookies, e guarda no cofre. O site vê só que alguém pediu a página inicial dele, nunca o resto do endereço, o usuário ou a senha." = "Keys pide el icono directamente al sitio del acceso, por HTTPS y sin cookies, y lo guarda en la bóveda. El sitio solo ve que alguien pidió su página inicial, nunca el resto de la dirección, el usuario ni la contraseña.";
+"Baixar o ícone ao salvar um endereço" = "Descargar el icono al guardar una dirección";
+"Baixar os que faltam" = "Descargar los que faltan";
+"%lld de %lld sites" = "%lld de %lld sitios";
+"1 acesso ganhou ícone" = "1 acceso recibió icono";
+"%lld acessos ganharam ícone" = "%lld accesos recibieron icono";
+"1 site sem ícone" = "1 sitio sin icono";
+"%lld sites sem ícone" = "%lld sitios sin icono";
+"Nenhum acesso à espera de ícone" = "Ningún acceso a la espera de icono";
+"1 acesso sem ícone" = "1 acceso sin icono";
+"%lld acessos sem ícone" = "%lld accesos sin icono";

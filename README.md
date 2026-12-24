@@ -54,6 +54,10 @@ Its icon is a solid key pointing down.
   button to add any of them. The context stays pinned above it and folds to a line.
 - **Accesses** open with a click in a panel floating on the right, where they're edited as you
   type, with a password generator and an icon of your choice (or the one for its kind).
+- **Site icons**: saving an access's address brings its site's own icon, asked straight from the
+  site, or pick or drop an image of yours. Projects take a picture too, or the icon of a site they
+  link to. Both live in the encrypted vault, so they show offline and go along in backups.
+  **Ajustes › Geral** (Settings › General) gets every missing one at once, or turns this off.
 - **Move an access** to any other project or subproject in use, from its right-click menu or the
   folder button in its panel. Merging a backup keeps it only where it was last moved to.
 - **Context**: free Markdown text for how to run it, how it's deployed, where things are, the
@@ -113,9 +117,12 @@ Its icon is a solid key pointing down.
 | Automatic copies | `Backups/` next to the vault: the vault as it was before each session's first change, the 20 most recent of each vault, encrypted the same way (so they also open only on this Mac). |
 | Exported backups | A `.keys-backup` file wherever you save it, sealed with ChaCha20-Poly1305 under a key derived from a password you choose (PBKDF2-HMAC-SHA256, 1,000,000 rounds, random salt). The password is never stored. |
 
-There is no master password, no account and no server: nothing is sent anywhere. The flip side is
-that **the vault itself only opens on the Mac that created it**: Migration Assistant or Time
-Machine copy the file, but not the key in the Secure Enclave.
+There is no master password, no account and no server, and nothing in the vault is sent anywhere.
+Two things reach the network, and Settings turns each off: the check for breached passwords (the
+first five characters of each one's hash) and the sites' icons (a request for the site's front page,
+with nothing else of the address; see [SECURITY.md](SECURITY.md)). The flip side is that **the vault
+itself only opens on the Mac that created it**: Migration Assistant or Time Machine copy the file,
+but not the key in the Secure Enclave.
 
 ### If the vault doesn't open
 
@@ -275,6 +282,10 @@ Sources/Keys/
   Models.swift             Projects, environments, variables, accesses, search
   DotEnv.swift             Reading and writing .env files
   PasswordGenerator.swift  Random passwords
+  SiteIcon.swift           Finds a site's own icon, asking only the site
+  IconImage.swift          Turns any picture into a small, clean icon, and shows it
+  VaultIcons.swift         Which accesses get their site's icon, and when
+  IconPicker.swift         Getting an icon from the site, a file or a drop
   Clipboard.swift          Concealed copies that clear themselves
   RootView.swift           Lock screen, sidebar and the split view
   TouchIDUnlock.swift      The Touch ID sensor waiting on the lock screen and in the panel

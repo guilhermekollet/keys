@@ -63,7 +63,7 @@ struct CredentialRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CredentialIcon(symbol: credential.displaySymbol, size: 28)
+            CredentialIcon(credential: credential, size: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(credential.displayTitle.isEmpty ? localized("Sem nome") : credential.displayTitle)
                     .font(.system(size: 13, weight: .medium))
@@ -101,19 +101,28 @@ struct CredentialRow: View {
     }
 }
 
-/// An access's icon on its tinted tile.
+/// An access's picture or, without one, its icon on its tinted tile.
 struct CredentialIcon: View {
-    let symbol: String
+    let credential: Credential
     var size: CGFloat = 28
     /// Follows the project the access is in (see ProjectView).
     @Environment(\.iconStyle) private var style
 
     var body: some View {
-        Image(systemName: symbol)
-            .iconStyle(style, size: size * 0.46)
-            .foregroundStyle(Theme.accent)
-            .frame(width: size, height: size)
-            .background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        ZStack {
+            if let drawn = credential.image.flatMap(IconCache.drawn) {
+                IconTile(drawn: drawn, size: size)
+                    .transition(.opacity)
+            } else {
+                Image(systemName: credential.displaySymbol)
+                    .iconStyle(style, size: size * 0.46)
+                    .foregroundStyle(Theme.accent)
+                    .frame(width: size, height: size)
+                    .background(Theme.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+            }
+        }
+        // A site's icon arrives a moment after the access is saved.
+        .animation(.easeOut(duration: 0.25), value: credential.image)
     }
 }
 
@@ -126,6 +135,7 @@ struct CredentialIcon: View {
 /// began, Done goes back to reading. Changes apply as they are typed, as before.
 struct CredentialEditor: View {
     @Binding var credential: Credential
+    @EnvironmentObject private var vault: Vault
     let close: () -> Void
     let destinations: () -> [CredentialDestination]
     let move: (Project.ID) -> Void
@@ -181,6 +191,10 @@ struct CredentialEditor: View {
             // A new access has nothing to read yet.
             if credential.isEmpty || startsEditing { beginEditing() }
         }
+        // Closed, or gone to another access, in the middle of editing: that ends it too.
+        .onDisappear {
+            if let before { vault.addressChanged(of: before.id, from: before.url) }
+        }
     }
 
     // MARK: Reading
@@ -188,7 +202,7 @@ struct CredentialEditor: View {
     private var readContent: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(spacing: 8) {
-                CredentialIcon(symbol: credential.displaySymbol, size: 56)
+                CredentialIcon(credential: credential, size: 56)
                 Text(credential.displayTitle.isEmpty ? localized("Sem nome") : credential.displayTitle)
                     .font(Theme.display(21))
                     .multilineTextAlignment(.center)
@@ -332,6 +346,7 @@ struct CredentialEditor: View {
         // Any change counts as an edit for "Edited…", not only the password's (Cancel brings
         // back what was there, so it changes nothing).
         if let before, before != credential { credential.updatedAt = Date() }
+        if let before { vault.addressChanged(of: before.id, from: before.url) }
         before = nil
         revealed = false
         // A new access closed without anything in it isn't kept (see ProjectView).
@@ -414,7 +429,7 @@ struct CredentialEditor: View {
             Button {
                 choosingSymbol.toggle()
             } label: {
-                CredentialIcon(symbol: credential.displaySymbol, size: 40)
+                CredentialIcon(credential: credential, size: 40)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "pencil")
                             .font(.system(size: 8, weight: .bold))
@@ -428,8 +443,9 @@ struct CredentialEditor: View {
             .buttonStyle(.plain)
             .help(localized("Trocar o ícone"))
             .accessibilityLabel(localized("Trocar o ícone"))
+            .iconDropOnIcon { credential.image = $0 }
             .popover(isPresented: $choosingSymbol, arrowEdge: .bottom) {
-                CredentialSymbolPicker(symbol: $credential.symbol, automatic: credential.kind.symbol)
+                CredentialSymbolPicker(credential: $credential)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(credential.displayTitle.isEmpty ? localized("Novo acesso") : credential.displayTitle)
@@ -585,38 +601,49 @@ struct CopyRow: View {
     }
 }
 
-/// The icon grid for an access. The first choice follows the access's kind.
+/// An access's icon: the site's own or a picture, above the grid of symbols. Picking a symbol
+/// takes the picture's place; with neither, it follows the access's kind.
 struct CredentialSymbolPicker: View {
-    @Binding var symbol: String?
-    /// The kind's icon, shown while none is picked.
-    let automatic: String
+    @Binding var credential: Credential
     @Environment(\.dismiss) private var dismiss
     @Environment(\.iconStyle) private var style
 
     var body: some View {
+        let automatic = credential.kind.symbol
         VStack(alignment: .leading, spacing: 12) {
+            IconPictureSection(
+                image: credential.image,
+                sites: SiteIcon.site(of: credential.url).map { [$0] } ?? [],
+                hintWithoutSite: localized("Preencha o endereço do acesso para baixar o ícone do site, ou solte uma imagem aqui.")
+            ) { image in
+                // The address may have changed while its icon was on the way.
+                if let site = image?.site, site != SiteIcon.site(of: credential.url)?.name { return }
+                credential.image = image
+            }
             HStack {
                 Text(localized("Ícone"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.muted)
                 Spacer()
-                Button(localized("Usar o do tipo")) {
-                    symbol = nil
-                    dismiss()
-                }
+                Button(localized("Usar o do tipo")) { pick(nil) }
                     .buttonStyle(.plain)
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(symbol == nil ? Theme.muted : Theme.accent)
-                    .disabled(symbol == nil)
+                    .foregroundStyle(credential.lacksIcon ? Theme.muted : Theme.accent)
+                    .disabled(credential.lacksIcon)
             }
-            SymbolGrid(categories: Credential.symbolCategories, selected: symbol ?? automatic, color: Theme.accent, style: style) { option in
-                symbol = option == automatic ? nil : option
-                dismiss()
+            SymbolGrid(categories: Credential.symbolCategories, selected: credential.image == nil ? credential.displaySymbol : "", color: Theme.accent, style: style) { option in
+                pick(option == automatic ? nil : option)
             }
         }
         .padding(16)
         .frame(width: SymbolGrid.width + 32)
         .keysSurface()
+    }
+
+    private func pick(_ symbol: String?) {
+        credential.symbol = symbol
+        credential.image = nil
+        dismiss()
     }
 }
 

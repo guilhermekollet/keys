@@ -633,3 +633,31 @@
 "O chaveiro no disco era uma cópia mais antiga do que a última que o Keys gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave." = "The keyring on disk was an older copy than the last one Keys wrote. The keys you had removed were removed again; check each key's SSH agent rules.";
 "keys.conf criado" = "keys.conf written";
 "Criar o keys.conf" = "Write keys.conf";
+
+/* Icons */
+"O Keys não conseguiu abrir este arquivo como imagem. Use PNG, JPEG, HEIC, WebP, GIF, TIFF ou ICO." = "Keys couldn't open this file as an image. Use PNG, JPEG, HEIC, WebP, GIF, TIFF or ICO.";
+"Esta imagem é grande demais. Use uma de até 40 MB e 50 megapixels." = "This image is too large. Use one up to 40 MB and 50 megapixels.";
+"%@ não respondeu. Confira o endereço e a conexão, ou escolha uma imagem." = "%@ didn't answer. Check the address and the connection, or choose an image.";
+"%@ não tem um ícone que o Keys consiga usar. Escolha uma imagem." = "%@ has no icon Keys can use. Choose an image.";
+"Imagem" = "Image";
+"Remover imagem" = "Remove image";
+"Escolher imagem…" = "Choose image…";
+"Usar imagem" = "Use image";
+"Baixando o ícone…" = "Downloading the icon…";
+"Baixar do site" = "Get from the site";
+"Ou solte uma imagem aqui." = "Or drop an image here.";
+"Pede o ícone direto a %@, sem enviar o resto do endereço" = "Asks %@ itself for the icon, without sending the rest of the address";
+"Preencha o endereço do acesso para baixar o ícone do site, ou solte uma imagem aqui." = "Fill in the access's address to get the site's icon, or drop an image here.";
+"Adicione um link ao projeto para baixar o ícone do site dele, ou solte uma imagem aqui." = "Add a link to the project to get its site's icon, or drop an image here.";
+"Ícones dos sites" = "Site icons";
+"O Keys pede o ícone direto ao site do acesso, por HTTPS e sem cookies, e guarda no cofre. O site vê só que alguém pediu a página inicial dele, nunca o resto do endereço, o usuário ou a senha." = "Keys asks the access's own site for its icon, over HTTPS and without cookies, and keeps it in the vault. The site sees only that someone asked for its front page, never the rest of the address, the username or the password.";
+"Baixar o ícone ao salvar um endereço" = "Get the icon when an address is saved";
+"Baixar os que faltam" = "Get the missing ones";
+"%lld de %lld sites" = "%lld of %lld sites";
+"1 acesso ganhou ícone" = "1 access got an icon";
+"%lld acessos ganharam ícone" = "%lld accesses got an icon";
+"1 site sem ícone" = "1 site without an icon";
+"%lld sites sem ícone" = "%lld sites without an icon";
+"Nenhum acesso à espera de ícone" = "No access waiting for an icon";
+"1 acesso sem ícone" = "1 access without an icon";
+"%lld acessos sem ícone" = "%lld accesses without an icon";

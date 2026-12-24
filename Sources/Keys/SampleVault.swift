@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import KeysCore
 
 /// The made-up vault `Keys --sample` opens, for screenshots and UI work. Every value is fake.
@@ -48,7 +48,7 @@ enum SampleVault {
                     ]),
                 ],
                 credentials: [
-                    Credential(kind: .website, title: "Vercel", url: "https://vercel.com/login", username: "dev@example.com", password: "sample-password-1"),
+                    Credential(kind: .website, title: "Vercel", url: "https://vercel.com/login", username: "dev@example.com", password: "sample-password-1", image: icon(.systemIndigo, site: "vercel.com")),
                     Credential(kind: .database, title: "Postgres de produção", url: "postgres://db.example.supabase.co:5432/postgres", username: "postgres", password: "sample-password-2"),
                 ],
                 updatedAt: now
@@ -86,6 +86,7 @@ enum SampleVault {
             Project(
                 name: "Site institucional",
                 symbol: "globe",
+                image: icon(.systemTeal),
                 summary: "Astro, publicado no GitHub Pages.",
                 tags: ["astro"],
                 updatedAt: now.addingTimeInterval(-86_400 * 40)
@@ -133,6 +134,20 @@ enum SampleVault {
             projects[index].archivedAt = now.addingTimeInterval(-86_400 * 200)
         }
         return [group] + projects
+    }
+
+    /// A made-up icon, drawn here: a ring on a colored square.
+    private static func icon(_ color: NSColor, site: String? = nil) -> IconImage? {
+        let image = NSImage(size: NSSize(width: 128, height: 128), flipped: false) { square in
+            color.setFill()
+            square.fill()
+            NSColor.white.setStroke()
+            let ring = NSBezierPath(ovalIn: square.insetBy(dx: 38, dy: 38))
+            ring.lineWidth = 14
+            ring.stroke()
+            return true
+        }
+        return image.tiffRepresentation.flatMap { try? IconImage.make(from: $0, limits: .file, site: site).icon }
     }
 
     private static func sampleKeys(now: Date) -> [KeyItem] {
