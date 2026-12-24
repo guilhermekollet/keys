@@ -10,6 +10,8 @@ enum Theme {
 
     /// The background: near-black in dark mode, off-white in light mode.
     static let ink = adaptive(dark: 0x0D0D0D, light: 0xFAFAFA)
+    /// The sidebar of Settings, a step apart from the background.
+    static let sidebar = adaptive(dark: 0x1B1B1C, light: 0xEFEFF0)
     /// The text, and the color that stands out on the background.
     static let paper = adaptive(dark: 0xFAFAFA, light: 0x0D0D0D)
     /// Selected and prominent controls: the text color, so white on dark and black on light.
@@ -249,48 +251,6 @@ struct Card<Content: View>: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
-/// Icon tabs in a capsule: only the active one shows its name, as a pill in the contrast color, as in
-/// Mara's Settings.
-struct CapsuleTabs<Tab: Hashable & Identifiable>: View {
-    let tabs: [Tab]
-    @Binding var selection: Tab
-    let title: (Tab) -> String
-    let symbol: (Tab) -> String
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(tabs) { item in
-                let active = selection == item
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { selection = item }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: symbol(item))
-                            .font(.system(size: 12, weight: .medium))
-                            .frame(width: 16, height: 16)
-                        if active {
-                            Text(title(item))
-                                .font(.system(size: 12, weight: .semibold))
-                                .fixedSize()
-                        }
-                    }
-                    .foregroundStyle(active ? Theme.ink : Theme.paper.opacity(0.75))
-                    .padding(.horizontal, active ? 11 : 8)
-                    .padding(.vertical, 5)
-                    .background(active ? Theme.accent : .clear, in: Capsule())
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .help(title(item))
-                .accessibilityLabel(title(item))
-                .accessibilityAddTraits(active ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(Theme.paper.opacity(0.07), in: Capsule())
     }
 }
 

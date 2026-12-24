@@ -92,9 +92,9 @@ enum Snapshot {
             RootView().environmentObject(Vault(previewing: .unreadable(VaultError.otherDeviceKey.localizedDescription))),
             size: CGSize(width: 860, height: 620), to: folder, name: "lock-unreadable"
         )
-        await draw(SettingsView().environmentObject(vault), size: nil, to: folder, name: "settings")
-        await draw(SettingsView(tab: .archived).environmentObject(vault), size: nil, to: folder, name: "settings-archived")
-        await draw(SettingsView(tab: .agent).environmentObject(vault), size: nil, to: folder, name: "settings-agent")
+        for tab in SettingsView.Tab.allCases {
+            await draw(SettingsView(tab: tab).environmentObject(vault), size: nil, to: folder, name: "settings-\(tab)")
+        }
         if let key = vault.allKeys.map(\.key).first(where: { $0.kind == .ssh }) {
             await draw(AgentRulesCard(key: key).frame(width: 516).padding(22).keysSurface().environmentObject(vault), size: nil, to: folder, name: "key-agent-rules")
         }
@@ -125,7 +125,6 @@ enum Snapshot {
         if let credential = vault.projects.flatMap(\.credentials).first(where: { $0.image != nil }) {
             await draw(CredentialSymbolPicker(credential: .constant(credential)).environmentObject(vault), size: nil, to: folder, name: "access-icon-picker")
         }
-        await draw(SiteIconsCard().frame(width: 436).padding(22).keysSurface().environmentObject(vault), size: nil, to: folder, name: "settings-site-icons")
         await draw(ProjectLookPicker(symbol: .constant("cart"), tint: .constant(.amber), style: .constant(.bold), image: .constant(nil), sites: vault.projects.flatMap(\.linkedSites)).environmentObject(vault), size: nil, to: folder, name: "look-picker")
         let styles = HStack(spacing: 18) {
             ForEach(Project.IconStyle.allCases) { style in

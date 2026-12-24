@@ -147,9 +147,7 @@
 "Trancar quando o Mac dormir ou a tela bloquear" = "Lock when the Mac sleeps or the screen locks";
 "Limpar senhas copiadas após" = "Clear copied passwords after";
 "%lld s" = "%lld s";
-"Cofre" = "Vault";
 "Cópias de segurança" = "Backups";
-"O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave. O Keys guarda as %lld cópias mais recentes, uma por sessão." = "The file and its backups are encrypted and only open on this Mac, with the Secure Enclave's key. Keys keeps the %lld most recent backups, one per session.";
 "Código-fonte no GitHub" = "Source code on GitHub";
 "Salvar" = "Save";
 "Cancelar" = "Cancel";
@@ -173,7 +171,6 @@
 "%lld h" = "%lld h";
 "Ficar destrancado por" = "Stay unlocked for";
 "Trancar antes, sem uso do Mac após" = "Lock sooner, after the Mac is idle for";
-"Touch ID destranca o cofre pelo tempo escolhido; depois ele tranca e pede de novo. Também tranca quando você fecha o Keys. Senhas e valores secretos copiados não entram no histórico de gerenciadores de área de transferência." = "Touch ID unlocks the vault for the time you choose; then it locks and asks again. It also locks when you quit Keys. Copied passwords and secret values stay out of clipboard managers' history.";
 "Buscar em %@" = "Search %@";
 "Voltar aos projetos" = "Back to the projects";
 "Abrir na janela do Keys" = "Open in the Keys window";
@@ -200,8 +197,6 @@
 "Use uma senha com pelo menos %lld caracteres." = "Use a password of at least %lld characters.";
 "As duas senhas não são iguais." = "The two passwords don't match.";
 "Escolha o arquivo de backup" = "Choose the backup file";
-"Backup e migração" = "Backup and moving to another Mac";
-"Para levar o cofre a outro Mac, ou guardar uma cópia fora deste caso ele se perca. O backup é protegido por uma senha que você escolhe e que não fica guardada." = "To take the vault to another Mac, or keep a copy off this one in case it's lost. The backup is protected by a password you choose, which isn't stored anywhere.";
 "Exportar backup…" = "Export backup…";
 "Importar backup…" = "Import backup…";
 "Destranque o cofre para exportar ou importar." = "Unlock the vault to export or import.";
@@ -296,7 +291,6 @@
 "Tema" = "Theme";
 "Mostrar o Keys na barra de menus" = "Show Keys in the menu bar";
 "Sem o ícone, o Keys continua aberto no Dock." = "Without the icon, Keys stays open in the Dock.";
-"Igual ao sistema" = "Same as the system";
 "Claro" = "Light";
 "Escuro" = "Dark";
 
@@ -446,7 +440,6 @@
 
 /* Breached passwords */
 "Verificar se as senhas apareceram em vazamentos" = "Check whether passwords appeared in breaches";
-"Consulta o Have I Been Pwned enviando só os 5 primeiros caracteres do hash de cada senha. A senha nunca sai do Mac." = "Asks Have I Been Pwned with only the first 5 characters of each password's hash. The password never leaves your Mac.";
 "Apareceu em %lld vazamentos" = "Seen in %lld breaches";
 "Esta senha apareceu em %lld vazamentos públicos. Troque assim que puder." = "This password appeared in %lld public breaches. Change it as soon as you can.";
 
@@ -588,12 +581,10 @@
 "As regras não puderam ser salvas." = "The rules couldn't be saved.";
 "Assinar commits e arquivos" = "Sign commits and files";
 "Assinatura sem pergunta" = "Signed without asking";
-"Cada pedido de assinatura: quando, qual programa, qual chave, para onde e o que foi decidido. Fica fora do cofre e não guarda chaves nem o que foi assinado." = "Every signing request: when, which program, which key, where to and what was decided. It is kept outside the vault and holds no keys and nothing that was signed.";
 "Cada uso encaminhado pede Touch ID e nunca é lembrado." = "Each forwarded use asks for Touch ID and is never remembered.";
 "Com a lista vazia, a chave não entra em lugar nenhum." = "With an empty list, the key logs in nowhere.";
 "Configurar o ssh" = "Set up ssh";
 "Copiar os comandos" = "Copy the commands";
-"Definir SSH_AUTH_SOCK para apps e para a assinatura do Git" = "Set SSH_AUTH_SOCK for apps and Git signing";
 "Desligado, mas um agente ainda responde no socket." = "Off, but an agent still answers on the socket.";
 "Desligado." = "Off.";
 "Disponível só no Keys instalado (Keys.app)." = "Only available in the installed app (Keys.app).";
@@ -604,16 +595,12 @@
 "Ligado, em ~/.keys/agent.sock." = "On, at ~/.keys/agent.sock.";
 "Ligado, iniciando…" = "On, starting…";
 "Ligar o agente SSH" = "Turn on the SSH agent";
-"Nenhum pedido ainda." = "No requests yet.";
-"O Keys escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config. Como no ssh_config vale o primeiro valor, o agente do Keys passa à frente de outros IdentityAgent. Desligar o agente desfaz isso." = "Keys writes ~/.ssh/keys.conf and puts “Include keys.conf” at the top of ~/.ssh/config. Since the first value wins in ssh_config, Keys' agent comes before any other IdentityAgent. Turning the agent off undoes it.";
 "O caminho do socket do agente é longo demais." = "The agent's socket path is too long.";
 "O socket do agente não pôde ser aberto: %@" = "The agent's socket couldn't be opened: %@";
 "O ssh e o git pedem a assinatura ao Keys, que mostra a chave, o host e o programa e pede Touch ID. A chave privada nunca vai para ~/.ssh." = "ssh and git ask Keys for the signature, which shows the key, the host and the program and asks for Touch ID. The private key never goes to ~/.ssh.";
 "O ssh já usa o agente do Keys." = "ssh already uses Keys' agent.";
 "O ssh, o git e o scp pedem as assinaturas ao Keys, com Touch ID, sem arquivo de chave privada em ~/.ssh. Funciona com o cofre trancado: o agente abre só o chaveiro, nunca o cofre." = "ssh, git and scp ask Keys for signatures, with Touch ID, with no private key file in ~/.ssh. It works with the vault locked: the agent opens only the keyring, never the vault.";
-"O ssh-keygen (que o Git usa para assinar), o Tower e o VS Code leem SSH_AUTH_SOCK, não o ~/.ssh/config. Vale para apps abertos depois de ligar." = "ssh-keygen (which Git signs with), Tower and VS Code read SSH_AUTH_SOCK, not ~/.ssh/config. It applies to apps opened after turning it on.";
 "O ~/.ssh/config é um link, então o Keys não o edita. Ponha esta linha no topo do arquivo de verdade:" = "~/.ssh/config is a link, so Keys doesn't edit it. Put this line at the top of the real file:";
-"Onde o ssh encontra o agente" = "Where ssh finds the agent";
 "Os dois" = "Both";
 "Outro agente do Keys já está rodando." = "Another Keys agent is already running.";
 "Para o Git assinar com esta chave, o ssh-keygen precisa achar o agente: ligue o SSH_AUTH_SOCK nos Ajustes do agente." = "For Git to sign with this key, ssh-keygen has to find the agent: turn on SSH_AUTH_SOCK in the agent's settings.";
@@ -652,7 +639,6 @@
 "Preencha o endereço do acesso para baixar o ícone do site, ou solte uma imagem aqui." = "Fill in the access's address to get the site's icon, or drop an image here.";
 "Adicione um link ao projeto para baixar o ícone do site dele, ou solte uma imagem aqui." = "Add a link to the project to get its site's icon, or drop an image here.";
 "Ícones dos sites" = "Site icons";
-"O Keys pede o ícone direto ao site do acesso, por HTTPS e sem cookies, e guarda no cofre. O site vê só que alguém pediu a página inicial dele, nunca o resto do endereço, o usuário ou a senha." = "Keys asks the access's own site for its icon, over HTTPS and without cookies, and keeps it in the vault. The site sees only that someone asked for its front page, never the rest of the address, the username or the password.";
 "Baixar o ícone ao salvar um endereço" = "Get the icon when an address is saved";
 "Baixar os que faltam" = "Get the missing ones";
 "%lld de %lld sites" = "%lld of %lld sites";
@@ -682,3 +668,35 @@
 "Pasta" = "Folder";
 "pasta %@" = "folder %@";
 "Pasta apagada" = "Folder deleted";
+
+/* Settings, by section */
+"Cofre e backup" = "Vault and backup";
+"Sistema" = "System";
+"Depois desse tempo, o Keys pede o Touch ID de novo." = "After that, Keys asks for Touch ID again.";
+"O cofre também tranca quando você encerra o Keys." = "The vault also locks when you quit Keys.";
+"Senhas" = "Passwords";
+"O que você copia não entra no histórico de gerenciadores de área de transferência." = "What you copy stays out of clipboard managers' history.";
+"Envia ao Have I Been Pwned só os 5 primeiros caracteres do hash. A senha nunca sai do Mac." = "Sends Have I Been Pwned only the first 5 characters of the hash. The password never leaves your Mac.";
+"Neste Mac" = "On this Mac";
+"O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave." = "The file and the copies are encrypted and open only on this Mac, with the Secure Enclave key.";
+"Arquivo do cofre" = "Vault file";
+"As %lld cópias mais recentes, uma por sessão." = "The %lld most recent copies, one per session.";
+"Abrir pasta" = "Open folder";
+"Outro Mac" = "Another Mac";
+"Leva o cofre a outro Mac ou guarda uma cópia fora deste. É protegido por uma senha que você escolhe e que não fica guardada." = "Takes the vault to another Mac, or keeps a copy outside this one. It's protected by a password you choose, which isn't stored.";
+"Os projetos do arquivo entram no cofre. Um que já existe fica com a versão alterada por último; nada é apagado." = "The file's projects join the vault. One that already exists keeps the version changed last; nothing is deleted.";
+"Importar…" = "Import…";
+"O pedido vai direto ao site, por HTTPS e sem cookies. Nunca leva o resto do endereço, o usuário ou a senha." = "The request goes straight to the site, over HTTPS and without cookies. It never carries the rest of the address, the username or the password.";
+"O Keys pede o ícone a cada site e guarda no cofre." = "Keys asks each site for its icon and keeps it in the vault.";
+"Baixar" = "Download";
+"Falta a sua permissão" = "Waiting for your permission";
+"Como o ssh encontra o agente" = "How ssh finds the agent";
+"Configurar" = "Set up";
+"O Keys escreve ~/.ssh/keys.conf e põe “Include keys.conf” no topo do ~/.ssh/config, à frente de outros agentes. Desligar o agente desfaz isso." = "Keys writes ~/.ssh/keys.conf and puts “Include keys.conf” at the top of ~/.ssh/config, ahead of other agents. Turning the agent off undoes this.";
+"Definir SSH_AUTH_SOCK" = "Set SSH_AUTH_SOCK";
+"Para a assinatura do Git, o Tower e o VS Code, que não leem o ~/.ssh/config. Vale para apps abertos depois de ligar." = "For Git signing, Tower and VS Code, which don't read ~/.ssh/config. Applies to apps opened after turning it on.";
+"Nenhum pedido ainda" = "No requests yet";
+"Últimos pedidos" = "Latest requests";
+"Quando, qual programa, qual chave, para onde e o que foi decidido. Fica fora do cofre e não guarda chaves nem o que foi assinado." = "When, which program, which key, where to and what was decided. It's kept outside the vault and holds no keys, nor what was signed.";
+"Ligado" = "On";
+"Desligado" = "Off";

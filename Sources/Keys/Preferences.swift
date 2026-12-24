@@ -46,7 +46,7 @@ enum Preferences {
 
         var title: String {
             switch self {
-            case .system: localized("Igual ao sistema")
+            case .system: localized("Sistema")
             case .light: localized("Claro")
             case .dark: localized("Escuro")
             }
