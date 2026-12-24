@@ -91,7 +91,7 @@ struct MenuBarPanel: View {
                 .font(.system(size: 13, weight: .semibold))
                 .lineLimit(1)
             Spacer()
-            IconButton(symbol: "macwindow", help: localized("Abrir na janela do Chaves")) { open(project.id, at: .all) }
+            IconButton(symbol: "macwindow", help: localized("Abrir na janela do Keys")) { open(project.id, at: .all) }
         }
     }
 
@@ -108,15 +108,9 @@ struct MenuBarPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if vault.state == .locked {
-                Button {
-                    Task { await vault.unlock() }
-                } label: {
-                    Label(localized("Destrancar com Touch ID"), systemImage: "touchid")
-                }
-                .buttonStyle(PillButtonStyle())
-                .disabled(vault.isUnlocking)
+                PanelUnlock()
             } else {
-                Button(localized("Abrir o Chaves")) { present(mainWindowID, using: openWindow) }
+                Button(localized("Abrir o Keys")) { present(mainWindowID, using: openWindow) }
                     .buttonStyle(PillButtonStyle())
             }
         }
@@ -233,7 +227,7 @@ struct MenuBarPanel: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            link(localized("Abrir o Chaves")) { present(mainWindowID, using: openWindow) }
+            link(localized("Abrir o Keys")) { present(mainWindowID, using: openWindow) }
             link(localized("Ajustes")) { present(settingsWindowID, using: openWindow) }
             Spacer(minLength: 12)
             link(localized("Sair")) { NSApp.terminate(nil) }
@@ -347,7 +341,7 @@ struct QuickMatchRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(localized("Abrir na janela do Chaves"))
+            .help(localized("Abrir na janela do Keys"))
             switch match.item {
             case .credential(let credential):
                 if !credential.username.isEmpty {

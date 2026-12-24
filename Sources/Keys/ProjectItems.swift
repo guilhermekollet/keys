@@ -242,7 +242,7 @@ struct ProjectItemsView: View {
                 }
             }
             if showsKeys && (!keys.isEmpty || (filter == .keys && !searching)) {
-                section(localized("Chaves (as guardadas no cofre, não o app)"), count: keys.count) {
+                section(localized("Chaves"), count: keys.count) {
                     if keys.isEmpty {
                         EmptyTab(symbol: "key.horizontal", title: localized("Nenhuma chave"), text: localized("Chaves SSH, de age e PGP e certificados. A parte privada fica selada fora do cofre, e as chaves do Secure Enclave nunca saem deste Mac."))
                     } else {

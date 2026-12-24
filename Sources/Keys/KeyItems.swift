@@ -97,23 +97,23 @@ extension KeyFormatError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .malformed:
-            localized("Não é uma chave que o Chaves reconheça, ou o arquivo está danificado.")
+            localized("Não é uma chave que o Keys reconheça, ou o arquivo está danificado.")
         case let .unsupported(what):
             switch what {
             case "encrypted PEM":
-                localized("Esta chave PEM está protegida por senha num formato que o Chaves não abre. Converta-a com: ssh-keygen -p -f arquivo")
+                localized("Esta chave PEM está protegida por senha num formato que o Keys não abre. Converta-a com: ssh-keygen -p -f arquivo")
             case "chacha20-poly1305@openssh.com":
-                localized("Esta chave usa a cifra chacha20-poly1305, que o Chaves não abre. Troque a frase-senha com: ssh-keygen -p -Z aes256-ctr -f arquivo")
+                localized("Esta chave usa a cifra chacha20-poly1305, que o Keys não abre. Troque a frase-senha com: ssh-keygen -p -Z aes256-ctr -f arquivo")
             case "PuTTY":
                 localized("Chaves do PuTTY não entram diretamente. Converta com: puttygen arquivo.ppk -O private-openssh -o chave")
             case "FIDO":
-                localized("Chaves de segurança FIDO (sk-) dependem da própria chave física e ficam fora do Chaves.")
+                localized("Chaves de segurança FIDO (sk-) dependem da própria chave física e ficam fora do Keys.")
             case "certificate":
-                localized("Certificados SSH ainda não entram no Chaves; guarde a chave que ele certifica.")
+                localized("Certificados SSH ainda não entram no Keys; guarde a chave que ele certifica.")
             case "bcrypt rounds":
-                localized("Esta chave pede rodadas demais para abrir a frase-senha; o Chaves recusa para não travar.")
+                localized("Esta chave pede rodadas demais para abrir a frase-senha; o Keys recusa para não travar.")
             default:
-                localized("O Chaves ainda não aceita este tipo de chave (\(what)).")
+                localized("O Keys ainda não aceita este tipo de chave (\(what)).")
             }
         case .passphraseRequired:
             localized("Esta chave está protegida por uma frase-senha.")

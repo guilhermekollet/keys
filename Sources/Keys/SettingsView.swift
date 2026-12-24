@@ -90,7 +90,7 @@ private struct GeneralSettings: View {
             }
             .onChange(of: appearance) { Preferences.applyAppearance() }
 
-            Card(localized("Segurança"), hint: localized("Touch ID destranca o cofre pelo tempo escolhido; depois ele tranca e pede de novo. Também tranca quando você fecha o Chaves. Senhas e valores secretos copiados não entram no histórico de gerenciadores de área de transferência.")) {
+            Card(localized("Segurança"), hint: localized("Touch ID destranca o cofre pelo tempo escolhido; depois ele tranca e pede de novo. Também tranca quando você fecha o Keys. Senhas e valores secretos copiados não entram no histórico de gerenciadores de área de transferência.")) {
                 VStack(spacing: 8) {
                     row(localized("Ficar destrancado por")) {
                         Picker(localized("Ficar destrancado por"), selection: $unlockMinutes) {
@@ -133,7 +133,7 @@ private struct GeneralSettings: View {
                 }
             }
 
-            Card(localized("Cofre"), hint: localized("O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave. O Chaves guarda as \(Vault.backupCount) cópias mais recentes, uma por sessão.")) {
+            Card(localized("Cofre"), hint: localized("O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave. O Keys guarda as \(Vault.backupCount) cópias mais recentes, uma por sessão.")) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text((vault.fileURL.path as NSString).abbreviatingWithTildeInPath)
                         .font(.system(size: 11.5, design: .monospaced))

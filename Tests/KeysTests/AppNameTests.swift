@@ -4,13 +4,8 @@ import Testing
 @Suite("App name")
 struct AppNameTests {
     @Test(arguments: [["pt-BR"], ["pt-PT"], ["pt-BR", "en-US"]])
-    func portugueseSaysChaves(_ preferences: [String]) {
-        #expect(appName(onMacIn: preferences) == "Chaves")
-    }
-
-    @Test(arguments: [["en-US"], ["en-GB"], ["es-MX"], ["fr-FR"], ["ja-JP"], ["de-DE", "it-IT"]])
-    func everyOtherLanguageSaysKeys(_ preferences: [String]) {
-        #expect(appName(onMacIn: preferences) == "Keys")
+    func anyPortugueseGetsPortuguese(_ preferences: [String]) {
+        #expect(interfaceLanguage(for: preferences) == "pt-BR")
     }
 
     @Test func aLanguageTheAppDoesNotSpeakFallsBackToEnglish() {
@@ -18,10 +13,19 @@ struct AppNameTests {
         #expect(interfaceLanguage(for: ["fr-FR", "es-ES"]) == "es")
     }
 
-    @Test func finderAndTheDockFollow() {
-        #expect(finderName(in: "pt-BR") == "Chaves/Chaves")
-        #expect(finderName(in: "en") == "Keys/Keys")
-        #expect(finderName(in: "es") == "Keys/Keys")
+    @Test(arguments: ["pt-BR", "en", "es"])
+    func theNameIsKeysInEveryLanguage(language: String) {
+        #expect(appName == "Keys")
+        #expect(finderName(in: language) == "Keys/Keys")
+    }
+
+    /// "Chaves" is the word for what a project keeps, never the app: "o Chaves", "do Chaves".
+    @Test func noTextCallsTheAppChaves() {
+        let articles = ["o", "do", "no", "ao", "pelo"]
+        let wrong = localizedKeysInSources().filter { text in
+            articles.contains { " \(text) ".lowercased().contains(" \($0) chaves ") }
+        }
+        #expect(wrong.isEmpty)
     }
 
     @Test func theKeysTabIsNotTheAppsName() {

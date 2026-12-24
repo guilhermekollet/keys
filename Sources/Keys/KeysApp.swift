@@ -20,7 +20,7 @@ struct KeysApp: App {
 
         // A window rather than a Settings scene, as in Mara: it opens the same way from the menu
         // bar panel and from ⌘, (see KeysCommands).
-        Window(localized("Ajustes do Chaves"), id: settingsWindowID) {
+        Window(localized("Ajustes do Keys"), id: settingsWindowID) {
             SettingsView().environmentObject(vault)
         }
         .windowResizability(.contentSize)

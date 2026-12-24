@@ -35,7 +35,6 @@ func localized(_ text: String.LocalizationValue) -> String {
     String(localized: text, bundle: Interface.bundle)
 }
 
-/// The app's name as the person reads it: "Chaves" on a Mac in Portuguese, where it means both the
-/// keys and the { } of the icon, and "Keys" in every other language. Finder, the Dock and the app
-/// menu get the same name from InfoPlist.strings.
-var appName: String { localized("Chaves") }
+/// The app's name, the same in every language. Finder, the Dock and the app menu get it from
+/// InfoPlist.strings.
+let appName = "Keys"

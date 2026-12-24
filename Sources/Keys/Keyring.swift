@@ -264,7 +264,7 @@ enum KeyringError: LocalizedError, Equatable {
         case .damaged:
             localized("O chaveiro das chaves privadas está danificado ou foi alterado; as chaves privadas não podem ser usadas.")
         case .newerVersion:
-            localized("O chaveiro foi salvo por uma versão mais nova do Chaves. Atualize o app para usar as chaves privadas.")
+            localized("O chaveiro foi salvo por uma versão mais nova do Keys. Atualize o app para usar as chaves privadas.")
         case .otherKey, .missingDeviceKey:
             localized("A chave que abre o chaveiro não está neste Mac, então as chaves privadas não podem ser usadas aqui. Elas voltam por um backup com senha.")
         case .missingKey:
@@ -278,7 +278,7 @@ enum KeyringError: LocalizedError, Equatable {
         case .mismatchedKey:
             localized("A chave privada guardada não é a desta chave pública. Ela não foi usada.")
         case .olderCopy:
-            localized("O chaveiro no disco era uma cópia mais antiga do que a última que o Chaves gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave.")
+            localized("O chaveiro no disco era uma cópia mais antiga do que a última que o Keys gravou. As chaves que você tinha removido saíram de novo; confira as regras do agente SSH de cada chave.")
         }
     }
 }
