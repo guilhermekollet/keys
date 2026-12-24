@@ -18,6 +18,23 @@ enum Snapshot {
                 try? await Task.sleep(for: .milliseconds(600))
                 write(window, to: folder.appendingPathComponent("main-\(section.rawValue).png"))
             }
+            // Accesses in folders: one open, one folded, one empty.
+            if let index = vault.projects.firstIndex(where: { $0.id == vault.selection }) {
+                let before = vault.projects[index]
+                var project = before
+                for title in ["Servidor de imagens", "Cache"] {
+                    project.credentials.append(Credential(kind: .server, title: title, username: "deploy", folderID: project.sortedFolders.first?.id))
+                }
+                if let folded = project.addFolder(named: "Fornecedores") {
+                    project.credentials.append(Credential(kind: .email, title: "Transportadora", folderID: folded))
+                    vault.foldedFolders.insert(folded)
+                }
+                vault.projects[index] = project
+                vault.section = .credentials
+                try? await Task.sleep(for: .milliseconds(600))
+                write(window, to: folder.appendingPathComponent("main-folders.png"))
+                vault.projects[index] = before
+            }
             vault.section = .all
             // The start page, with nothing open.
             let open = vault.selection
@@ -90,6 +107,9 @@ enum Snapshot {
         if let credential = vault.projects.first?.credentials.last {
             await draw(CredentialEditor(credential: .constant(credential), close: {}, destinations: { [] }, move: { _ in }) {}.environmentObject(vault).frame(width: 360, height: 600).background(Theme.panel), size: nil, to: folder, name: "credential-editor")
             await draw(CredentialEditor(credential: .constant(credential), close: {}, destinations: { [] }, move: { _ in }, startsEditing: true) {}.environmentObject(vault).frame(width: 360, height: 760).background(Theme.panel), size: nil, to: folder, name: "credential-editor-editing")
+        }
+        if let project = vault.projects.first(where: { !$0.folders.isEmpty }), let credential = project.credentials.last {
+            await draw(CredentialEditor(credential: .constant(credential), close: {}, destinations: { [] }, move: { _ in }, folders: project.sortedFolders, startsEditing: true) {}.environmentObject(vault).frame(width: 360, height: 760).background(Theme.panel), size: nil, to: folder, name: "credential-editor-folder")
         }
         // An access with recovery codes (made up), two of them used.
         if var credential = vault.projects.first?.credentials.last {

@@ -661,3 +661,22 @@
 "Nenhum acesso à espera de ícone" = "No access waiting for an icon";
 "1 acesso sem ícone" = "1 access without an icon";
 "%lld acessos sem ícone" = "%lld accesses without an icon";
+
+/* Folders */
+"Sem pasta" = "No folder";
+"Nova pasta…" = "New folder…";
+"Pasta vazia. Arraste um acesso para cá ou crie um aqui." = "Empty folder. Drag an access here or create one in it.";
+"Apagar a pasta %@?" = "Delete the folder %@?";
+"Apagar pasta" = "Delete folder";
+"Os acessos dela não são apagados: continuam no projeto, fora de pasta." = "Its accesses aren't deleted: they stay in the project, in no folder.";
+"Pasta %@" = "Folder %@";
+"aberta" = "open";
+"fechada" = "closed";
+"Novo acesso nesta pasta" = "New access in this folder";
+"Renomear ou apagar a pasta" = "Rename or delete the folder";
+"Nome da pasta" = "Folder name";
+"Produção, Financeiro, Redes sociais…" = "Production, Finance, Social media…";
+"Mover para a pasta" = "Move to folder";
+"Pasta" = "Folder";
+"pasta %@" = "folder %@";
+"Pasta apagada" = "Folder deleted";

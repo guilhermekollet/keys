@@ -661,3 +661,22 @@
 "Nenhum acesso à espera de ícone" = "Ningún acceso a la espera de icono";
 "1 acesso sem ícone" = "1 acceso sin icono";
 "%lld acessos sem ícone" = "%lld accesos sin icono";
+
+/* Folders */
+"Sem pasta" = "Sin carpeta";
+"Nova pasta…" = "Nueva carpeta…";
+"Pasta vazia. Arraste um acesso para cá ou crie um aqui." = "Carpeta vacía. Arrastra un acceso aquí o crea uno en ella.";
+"Apagar a pasta %@?" = "¿Borrar la carpeta %@?";
+"Apagar pasta" = "Borrar carpeta";
+"Os acessos dela não são apagados: continuam no projeto, fora de pasta." = "Sus accesos no se borran: siguen en el proyecto, fuera de carpetas.";
+"Pasta %@" = "Carpeta %@";
+"aberta" = "abierta";
+"fechada" = "cerrada";
+"Novo acesso nesta pasta" = "Nuevo acceso en esta carpeta";
+"Renomear ou apagar a pasta" = "Renombrar o borrar la carpeta";
+"Nome da pasta" = "Nombre de la carpeta";
+"Produção, Financeiro, Redes sociais…" = "Producción, Finanzas, Redes sociales…";
+"Mover para a pasta" = "Mover a la carpeta";
+"Pasta" = "Carpeta";
+"pasta %@" = "carpeta %@";
+"Pasta apagada" = "Carpeta borrada";

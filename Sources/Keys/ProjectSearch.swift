@@ -13,7 +13,7 @@ enum ProjectSearch {
     /// Where a project was found, when it wasn't by its own name.
     enum Reason: Equatable {
         case path, tags, summary
-        case access(String), link(String), variable(String), address, context, folder
+        case access(String), accessFolder(String), link(String), variable(String), address, context, folder
 
         var label: String {
             switch self {
@@ -21,6 +21,7 @@ enum ProjectSearch {
             case .tags: localized("nas etiquetas")
             case .summary: localized("na descrição")
             case .access(let title): localized("acesso \(title)")
+            case .accessFolder(let name): localized("pasta \(name)")
             case .link(let title): localized("link \(title)")
             case .variable(let key): localized("variável \(key)")
             case .address: localized("num endereço")
@@ -87,6 +88,7 @@ enum ProjectSearch {
         // A thing without a name is said as such, never as an empty "access ".
         let unnamed = localized("Sem nome")
         fields += project.credentials.map { Field(words: words($0.title) + words($0.username), weight: 10, allowInside: false, reason: .access($0.displayTitle.isEmpty ? unnamed : $0.displayTitle)) }
+        fields += project.folders.map { Field(words: words($0.name), weight: 10, allowInside: false, reason: .accessFolder($0.displayName)) }
         fields += project.links.map { Field(words: words($0.title), weight: 10, allowInside: false, reason: .link($0.title.isEmpty ? unnamed : $0.title)) }
         fields += project.environments.flatMap(\.variables).map { Field(words: words($0.key), weight: 8, allowInside: false, reason: .variable($0.key)) }
         fields.append(Field(words: (project.credentials.map(\.url) + project.links.map(\.url)).flatMap(words), weight: 6, allowInside: false, reason: .address))

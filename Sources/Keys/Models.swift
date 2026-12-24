@@ -40,6 +40,8 @@ struct Project: Codable, Identifiable, Hashable {
     var links: [ProjectLink] = []
     var environments: [EnvironmentSet] = [EnvironmentSet(name: "development")]
     var credentials: [Credential] = []
+    /// What its accesses are grouped in, if the person made any (see CredentialFolder).
+    var folders: [CredentialFolder] = []
     /// SSH keys, age and PGP keys, certificates (see KeyItem).
     var keys: [KeyItem] = []
     var createdAt = Date()
@@ -156,6 +158,8 @@ struct Credential: Codable, Identifiable, Hashable {
     /// BreachCheck); nil until checked, and cleared when the password changes.
     var breachCount: Int?
     var breachCheckedAt: Date?
+    /// The folder of its project it is in; nil in none (see `Project.folder(of:)`).
+    var folderID: CredentialFolder.ID?
 
     enum Kind: String, Codable, CaseIterable, Identifiable {
         case website, database, server, apiKey, email, other
@@ -443,6 +447,8 @@ extension [Project] {
         var result = self
         var credential = result[from].credentials.remove(at: index)
         credential.movedAt = date
+        // Folders are the project's own.
+        credential.folderID = nil
         result[to].credentials.append(credential)
         result[from].updatedAt = date
         result[to].updatedAt = date
@@ -461,6 +467,7 @@ extension [Project] {
         copy.movedAt = nil
         copy.updatedAt = date
         copy.recoveryCodes = []
+        copy.folderID = nil
         var result = self
         result[to].credentials.append(copy)
         result[to].updatedAt = date
@@ -478,7 +485,8 @@ extension Variable {
 }
 
 extension Credential {
-    func matches(_ query: String) -> Bool { Search.contains(query, in: [title, url, username, kind.rawValue]) }
+    var searchFields: [String] { [title, url, username, kind.rawValue] }
+    func matches(_ query: String) -> Bool { Search.contains(query, in: searchFields) }
 }
 
 extension ProjectLink {
@@ -495,6 +503,8 @@ struct QuickMatch: Identifiable, Hashable {
     let projectID: UUID
     let projectName: String
     let item: Item
+    /// The name of the folder an access is in.
+    var folder: String?
 
     var id: String {
         switch item {
@@ -546,8 +556,9 @@ enum Search {
         var found: [QuickMatch] = []
         let base = ProjectTree.ancestors(of: project, in: projects).map(\.name) + [project.name] + project.tags
         for credential in project.credentials {
-            let text = (base + [credential.title, credential.url, credential.username, credential.kind.rawValue]).joined(separator: " ")
-            if matches(text) { found.append(QuickMatch(projectID: project.id, projectName: project.name, item: .credential(credential))) }
+            let folder = project.folder(of: credential)?.displayName
+            let text = (base + credential.searchFields + [folder ?? ""]).joined(separator: " ")
+            if matches(text) { found.append(QuickMatch(projectID: project.id, projectName: project.name, item: .credential(credential), folder: folder)) }
         }
         for environment in project.environments {
             for variable in environment.variables where !variable.key.isEmpty {
@@ -596,6 +607,7 @@ extension Project {
         links = try container.value(.links, or: [])
         environments = try container.value(.environments, or: [])
         credentials = try container.value(.credentials, or: [])
+        folders = try container.value(.folders, or: [])
         keys = try container.value(.keys, or: [])
         createdAt = try container.value(.createdAt, or: Date())
         updatedAt = try container.value(.updatedAt, or: createdAt)
@@ -671,5 +683,6 @@ extension Credential {
         passwordChangedAt = try? container.decodeIfPresent(Date.self, forKey: .passwordChangedAt)
         breachCount = try? container.decodeIfPresent(Int.self, forKey: .breachCount)
         breachCheckedAt = try? container.decodeIfPresent(Date.self, forKey: .breachCheckedAt)
+        folderID = try? container.decodeIfPresent(UUID.self, forKey: .folderID)
     }
 }

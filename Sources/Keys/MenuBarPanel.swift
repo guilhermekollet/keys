@@ -373,6 +373,6 @@ struct QuickMatchRow: View {
         case .credential(let credential): detail = credential.username.isEmpty ? credential.kind.label : credential.username
         case .variable(_, let environment): detail = environment
         }
-        return showsProject ? "\(match.projectName) · \(detail)" : detail
+        return [showsProject ? match.projectName : nil, match.folder, detail].compactMap { $0 }.joined(separator: " · ")
     }
 }

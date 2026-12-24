@@ -175,6 +175,7 @@ extension VaultContents {
                 let latest = (their.credential.updatedAt, their.project.updatedAt) > (credential.updatedAt, project.updatedAt) ? their : my
                 var placed = latest.credential
                 placed.movedAt = place.credential.movedAt
+                placed.folderID = place.credential.folderID
 
                 for index in result.indices {
                     if result[index].id != place.project.id {
