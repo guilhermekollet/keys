@@ -21,6 +21,10 @@ enum Preferences {
     static let siteIconsKey = "siteIcons"
     static var siteIcons: Bool { UserDefaults.standard.object(forKey: siteIconsKey) as? Bool ?? true }
 
+    /// Whether the key shows in the menu bar. On unless turned off in Settings, or by ⌘-dragging the
+    /// icon out of the menu bar, which macOS reports through the same setting.
+    static let menuBarIconKey = "showMenuBarIcon"
+
     /// When the last backup was exported, or nil if none was. It is written as seconds since 2001
     /// (what `@AppStorage` reads as a number); builds before kept a date there, which still counts.
     static func lastBackup(in defaults: UserDefaults = .standard) -> Date? {

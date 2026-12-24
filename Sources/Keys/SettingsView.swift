@@ -76,16 +76,25 @@ private struct GeneralSettings: View {
     @AppStorage(Preferences.checkBreachesKey) private var checkBreaches = true
     @AppStorage(Preferences.clipboardSecondsKey) private var clipboardSeconds = 30
     @AppStorage(Preferences.appearanceKey) private var appearance = Preferences.Appearance.system
+    @AppStorage(Preferences.menuBarIconKey) private var showMenuBarIcon = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Card(localized("Aparência")) {
-                row(localized("Tema")) {
-                    Picker(localized("Tema"), selection: $appearance) {
-                        ForEach(Preferences.Appearance.allCases) { option in
-                            Text(option.title).tag(option)
+                VStack(alignment: .leading, spacing: 8) {
+                    row(localized("Tema")) {
+                        Picker(localized("Tema"), selection: $appearance) {
+                            ForEach(Preferences.Appearance.allCases) { option in
+                                Text(option.title).tag(option)
+                            }
                         }
                     }
+                    Toggle(localized("Mostrar o Keys na barra de menus"), isOn: $showMenuBarIcon)
+                        .toggleStyle(.switch)
+                        .tint(Theme.paper.opacity(0.55))
+                        .controlSize(.small)
+                        .font(.system(size: 12.5))
+                        .help(localized("Sem o ícone, o Keys continua aberto no Dock."))
                 }
             }
             .onChange(of: appearance) { Preferences.applyAppearance() }
