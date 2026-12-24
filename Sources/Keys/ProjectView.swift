@@ -129,6 +129,13 @@ struct ProjectView: View {
     }
 }
 
+extension Project {
+    /// The sites its links are on, each once, in their order.
+    var linkedSites: [SiteIcon.Site] {
+        links.compactMap { SiteIcon.site(of: $0.url) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+}
+
 struct ProjectHeader: View {
     @Binding var project: Project
     @EnvironmentObject private var vault: Vault
@@ -184,8 +191,9 @@ struct ProjectHeader: View {
             .buttonStyle(.plain)
             .help(localized("Trocar o ícone e a cor"))
             .accessibilityLabel(localized("Trocar o ícone e a cor"))
+            .iconDropOnIcon { project.image = $0 }
             .popover(isPresented: $choosingLook, arrowEdge: .bottom) {
-                ProjectLookPicker(symbol: $project.symbol, tint: $project.tint, style: $project.iconStyle)
+                ProjectLookPicker(symbol: $project.symbol, tint: $project.tint, style: $project.iconStyle, image: $project.image, sites: project.linkedSites)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -251,9 +259,13 @@ struct ProjectHeader: View {
                     vault.selection = child.id
                 } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: child.symbol)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(Theme.accent)
+                        if let drawn = child.image.flatMap(IconCache.drawn) {
+                            IconTile(drawn: drawn, size: 14)
+                        } else {
+                            Image(systemName: child.symbol)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(Theme.accent)
+                        }
                         Text(child.name.isEmpty ? localized("Sem nome") : child.name)
                             .font(.system(size: 11.5, weight: .medium))
                             .lineLimit(1)
@@ -463,9 +475,17 @@ struct ProjectLookPicker: View {
     @Binding var symbol: String
     @Binding var tint: Project.Tint
     @Binding var style: Project.IconStyle
+    @Binding var image: IconImage?
+    /// The sites the project links to, any of which can give it its icon.
+    var sites: [SiteIcon.Site] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            IconPictureSection(
+                image: image, sites: sites,
+                hintWithoutSite: localized("Adicione um link ao projeto para baixar o ícone do site dele, ou solte uma imagem aqui.")
+            ) { image = $0 }
+
             Text(localized("Cor"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.muted)
@@ -520,7 +540,11 @@ struct ProjectLookPicker: View {
             Text(localized("Ícone"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.muted)
-            SymbolGrid(categories: Project.symbolCategories, selected: symbol, color: Theme.color(tint), style: style) { symbol = $0 }
+            SymbolGrid(categories: Project.symbolCategories, selected: image == nil ? symbol : "", color: Theme.color(tint), style: style) {
+                // A symbol takes the picture's place.
+                symbol = $0
+                image = nil
+            }
         }
         .padding(16)
         .frame(width: SymbolGrid.width + 32)

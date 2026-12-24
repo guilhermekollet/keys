@@ -133,6 +133,8 @@ private struct GeneralSettings: View {
                 }
             }
 
+            SiteIconsCard()
+
             Card(localized("Cofre"), hint: localized("O arquivo e as cópias são criptografados e só abrem neste Mac, com a chave do Secure Enclave. O Keys guarda as \(Vault.backupCount) cópias mais recentes, uma por sessão.")) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text((vault.fileURL.path as NSString).abbreviatingWithTildeInPath)
@@ -174,6 +176,56 @@ private struct GeneralSettings: View {
             content()
                 .labelsHidden()
                 .fixedSize()
+        }
+    }
+}
+
+/// Whether accesses get their site's icon by themselves, and a button for those still without one.
+struct SiteIconsCard: View {
+    @EnvironmentObject private var vault: Vault
+    @AppStorage(Preferences.siteIconsKey) private var siteIcons = true
+
+    var body: some View {
+        Card(localized("Ícones dos sites"), hint: localized("O Keys pede o ícone direto ao site do acesso, por HTTPS e sem cookies, e guarda no cofre. O site vê só que alguém pediu a página inicial dele, nunca o resto do endereço, o usuário ou a senha.")) {
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle(localized("Baixar o ícone ao salvar um endereço"), isOn: $siteIcons)
+                    .toggleStyle(.switch)
+                    .tint(Theme.paper.opacity(0.55))
+                    .controlSize(.small)
+                    .font(.system(size: 12.5))
+                HStack(spacing: 10) {
+                    Button(localized("Baixar os que faltam")) { Task { await vault.downloadMissingIcons() } }
+                        .buttonStyle(PillButtonStyle(prominent: false))
+                        .disabled(isRunning || missing == 0)
+                    if isRunning { ProgressView().controlSize(.small) }
+                    Text(status)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private var isRunning: Bool {
+        if case .running = vault.missingIcons { return true }
+        return false
+    }
+
+    private var missing: Int { vault.sitesWithoutIcon.values.reduce(0, +) }
+
+    private var status: String {
+        switch vault.missingIcons {
+        case .running(let done, let total):
+            return localized("\(done) de \(total) sites")
+        case .finished(let found, let without):
+            let got = found == 1 ? localized("1 acesso ganhou ícone") : localized("\(found) acessos ganharam ícone")
+            guard without > 0 else { return got }
+            return got + " · " + (without == 1 ? localized("1 site sem ícone") : localized("\(without) sites sem ícone"))
+        case .idle:
+            if vault.state != .unlocked { return localized("O cofre está trancado.") }
+            if missing == 0 { return localized("Nenhum acesso à espera de ícone") }
+            return missing == 1 ? localized("1 acesso sem ícone") : localized("\(missing) acessos sem ícone")
         }
     }
 }

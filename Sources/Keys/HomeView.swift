@@ -341,7 +341,7 @@ struct MissingPasswordsCard: View {
             unit: missing.count == 1 ? localized("acesso") : localized("acessos"),
             allClear: localized("Todos com senha")
         ) { item, close in
-            AttentionRow(symbol: item.credential.displaySymbol, title: item.credential.displayTitle, detail: item.project.name) {
+            AttentionRow(symbol: item.credential.displaySymbol, image: item.credential.image, title: item.credential.displayTitle, detail: item.project.name) {
                 vault.section = .credentials
                 vault.selection = item.project.id
                 close()
@@ -362,7 +362,7 @@ struct MissingContextCard: View {
             unit: projects.count == 1 ? localized("projeto") : localized("projetos"),
             allClear: localized("Todos com contexto")
         ) { project, close in
-            AttentionRow(symbol: project.symbol, title: project.name, detail: nil) {
+            AttentionRow(symbol: project.symbol, image: project.image, title: project.name, detail: nil) {
                 vault.section = .context
                 vault.selection = project.id
                 close()
@@ -374,6 +374,7 @@ struct MissingContextCard: View {
 /// A line in an attention card's list, opening where the thing to fix is.
 struct AttentionRow: View {
     let symbol: String
+    var image: IconImage?
     let title: String
     let detail: String?
     let open: () -> Void
@@ -382,10 +383,14 @@ struct AttentionRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 9) {
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.muted)
-                    .frame(width: 18)
+                if let drawn = image.flatMap(IconCache.drawn) {
+                    IconTile(drawn: drawn, size: 18)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.muted)
+                        .frame(width: 18)
+                }
                 Text(title.isEmpty ? localized("Sem nome") : title)
                     .font(.system(size: 12.5))
                     .lineLimit(1)
@@ -535,7 +540,7 @@ struct ReviewRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            CredentialIcon(symbol: finding.credential.displaySymbol, size: 26)
+            CredentialIcon(credential: finding.credential, size: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(finding.credential.displayTitle.isEmpty ? localized("Sem nome") : finding.credential.displayTitle)
                     .font(.system(size: 12.5, weight: .medium))

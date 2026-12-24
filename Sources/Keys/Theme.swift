@@ -309,18 +309,22 @@ struct Badge: View {
     }
 }
 
-/// The project's symbol in its color, on a quiet tile of the same color.
+/// The project's picture or, without one, its symbol in its color, on a quiet tile of the same color.
 struct ProjectBadge: View {
     let project: Project
     var size: CGFloat = 22
 
     var body: some View {
-        let color = Theme.color(project.tint)
-        Image(systemName: project.symbol)
-            .iconStyle(project.iconStyle, size: size * 0.46)
-            .foregroundStyle(color)
-            .frame(width: size, height: size)
-            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        if let drawn = project.image.flatMap(IconCache.drawn) {
+            IconTile(drawn: drawn, size: size)
+        } else {
+            let color = Theme.color(project.tint)
+            Image(systemName: project.symbol)
+                .iconStyle(project.iconStyle, size: size * 0.46)
+                .foregroundStyle(color)
+                .frame(width: size, height: size)
+                .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        }
     }
 }
 

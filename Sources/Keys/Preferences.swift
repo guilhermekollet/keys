@@ -16,6 +16,11 @@ enum Preferences {
     static let checkBreachesKey = "checkBreaches"
     static var checkBreaches: Bool { UserDefaults.standard.object(forKey: checkBreachesKey) as? Bool ?? true }
 
+    /// Whether an access gets its site's icon by itself when its address is typed. On unless turned
+    /// off: only the site is asked, and only for its front page (see SiteIcon).
+    static let siteIconsKey = "siteIcons"
+    static var siteIcons: Bool { UserDefaults.standard.object(forKey: siteIconsKey) as? Bool ?? true }
+
     /// When the last backup was exported, or nil if none was. It is written as seconds since 2001
     /// (what `@AppStorage` reads as a number); builds before kept a date there, which still counts.
     static func lastBackup(in defaults: UserDefaults = .standard) -> Date? {
