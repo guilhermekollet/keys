@@ -198,7 +198,9 @@ struct ProjectHeader: View {
             .accessibilityLabel(localized("Trocar o ícone e a cor"))
             .iconDropOnIcon { project.image = $0 }
             .popover(isPresented: $choosingLook, arrowEdge: .bottom) {
-                ProjectLookPicker(symbol: $project.symbol, tint: $project.tint, style: $project.iconStyle, image: $project.image, sites: project.linkedSites)
+                ProjectLookPicker(symbol: $project.symbol, tint: $project.tint, style: $project.iconStyle, image: $project.image, sites: project.linkedSites) {
+                    try await vault.downloadIcon(ofProject: project.id, from: $0)
+                }
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -481,15 +483,13 @@ struct ProjectLookPicker: View {
     @Binding var tint: Project.Tint
     @Binding var style: Project.IconStyle
     @Binding var image: IconImage?
-    /// The sites the project links to, any of which can give it its icon.
+    /// The sites the project links to, offered along with the address typed.
     var sites: [SiteIcon.Site] = []
+    let getIcon: (SiteIcon.Site) async throws -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            IconPictureSection(
-                image: image, sites: sites,
-                hintWithoutSite: localized("Adicione um link ao projeto para baixar o ícone do site dele, ou solte uma imagem aqui.")
-            ) { image = $0 }
+            IconPictureSection(image: image, sites: sites, getTyped: getIcon) { image = $0 }
 
             Text(localized("Cor"))
                 .font(.system(size: 11, weight: .medium))

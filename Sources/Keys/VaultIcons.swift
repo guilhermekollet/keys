@@ -56,8 +56,9 @@ extension Vault {
         }
     }
 
-    /// The accesses whose icon is on its way, which show it (see CredentialIcon).
-    var loadingIcons: Set<Credential.ID> { Set(iconDownloads.keys) }
+    /// The accesses and projects whose icon is on its way, which show it (see CredentialIcon and
+    /// ProjectBadge).
+    var loadingIcons: Set<UUID> { Set(iconDownloads.keys) }
 
     func address(of id: Credential.ID) -> String? { credential(id)?.url }
 
@@ -207,6 +208,34 @@ extension Vault {
         case .failed(.noIcon):
             Toaster.shared.show(Toast(text: localized("\(site.name) não tem um ícone para usar. O ícone continua o mesmo."), symbol: "photo", seconds: 5))
         }
+    }
+
+    // MARK: A project's
+
+    /// Gives a project the icon of the site whose address the person typed, which counts as their
+    /// edit. Without one the project keeps what it shows, and so it does when the vault locks or
+    /// something else is chosen meanwhile.
+    func downloadIcon(ofProject id: Project.ID, from site: SiteIcon.Site) async throws {
+        guard state == .unlocked, let asked = project(id) else { return }
+        iconDownloads.removeValue(forKey: id)?.cancel()
+        let answer = Task { try await SiteIcon.icon(of: site, using: iconFetcher) }
+        // What the vault cancels when it locks.
+        let download = Task {
+            await withTaskCancellationHandler { _ = await answer.result } onCancel: { answer.cancel() }
+        }
+        iconDownloads[id] = download
+        await download.value
+        // Cancelled, another download may already be in its place.
+        guard !download.isCancelled else { throw CancellationError() }
+        iconDownloads[id] = nil
+        let icon = try await answer.value
+        guard state == .unlocked, let index = projects.firstIndex(where: { $0.id == id }),
+              projects[index].image == asked.image, projects[index].symbol == asked.symbol,
+              projects[index].image != icon else { return }
+        var project = projects[index]
+        project.image = icon
+        project.updatedAt = Date()
+        projects[index] = project
     }
 
     // MARK: Many sites at once

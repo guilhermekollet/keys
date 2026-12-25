@@ -211,8 +211,9 @@ private extension Credential {
 
 /// A ring that turns while something is on its way. With reduced motion it stays still and
 /// breathes instead.
-private struct LoadingRing: View {
+struct LoadingRing: View {
     let size: CGFloat
+    var color = Theme.accent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -220,10 +221,10 @@ private struct LoadingRing: View {
         TimelineView(.animation) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             ZStack {
-                Circle().stroke(Theme.accent.opacity(0.18), lineWidth: width)
+                Circle().stroke(color.opacity(0.18), lineWidth: width)
                 Circle()
                     .trim(from: 0, to: 0.28)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                    .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
                     .rotationEffect(.degrees(reduceMotion ? -90 : time.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360))
             }
             .opacity(reduceMotion ? 0.65 + 0.35 * sin(time * 3) : 1)

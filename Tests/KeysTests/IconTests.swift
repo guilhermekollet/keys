@@ -382,6 +382,59 @@ struct VaultIconTests {
         #expect(vault.iconRefresh == .idle)
     }
 
+    // MARK: A project's
+
+    @Test func aProjectTakesTheIconOfTheSiteTyped() async throws {
+        let vault = Vault.holding([], sites: .plain(["a.com"]))
+        let id = vault.projects[0].id
+        try await vault.downloadIcon(ofProject: id, from: #require(SiteIcon.site(of: "a.com")))
+        #expect(vault.projects[0].image?.site == "a.com")
+        // The person asked for it: it counts as their edit.
+        #expect(!vault.projectsStayUnstamped)
+        #expect(vault.loadingIcons.isEmpty)
+    }
+
+    @Test func aProjectKeepsItsLookWithoutAnAnswer() async throws {
+        let vault = Vault.holding([], sites: FakeSites(["https://a.com/": FakeSites.offline]))
+        vault.projects[0].image = icon()
+        let old = vault.projects
+        await #expect(throws: SiteIcon.Failure.unreachable("a.com")) {
+            try await vault.downloadIcon(ofProject: old[0].id, from: #require(SiteIcon.site(of: "a.com")))
+        }
+        await #expect(throws: SiteIcon.Failure.noIcon("b.com")) {
+            try await vault.downloadIcon(ofProject: old[0].id, from: #require(SiteIcon.site(of: "b.com")))
+        }
+        #expect(vault.projects == old)
+        #expect(vault.loadingIcons.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func aProjectsIconThatArrivesLateChangesNothing(locked: Bool) async throws {
+        let sites = FakeSites.plain(["a.com"], holding: true)
+        let vault = Vault.holding([], sites: sites)
+        let id = vault.projects[0].id
+        let site = try #require(SiteIcon.site(of: "a.com"))
+        let download = Task { try await vault.downloadIcon(ofProject: id, from: site) }
+        while !sites.isHolding { await Task.yield() }
+        #expect(vault.loadingIcons == [id])
+        if locked { vault.forgetIcons() } else { vault.projects[0].symbol = "star" }
+        let chosen = vault.projects
+        let ended = Task { await download.result }
+        while !vault.loadingIcons.isEmpty { sites.release(); await Task.yield() }
+        for _ in 0..<200 { sites.release(); try await Task.sleep(for: .milliseconds(2)) }
+        switch await ended.value {
+        case .success: #expect(!locked)
+        case .failure(let error): #expect(locked && error is CancellationError)
+        }
+        #expect(vault.projects == chosen)
+    }
+
+    @Test(arguments: ["a.com", "https://a.com:8443/x"])
+    func aSitesNameLeadsBackToIt(address: String) throws {
+        let site = try #require(SiteIcon.site(of: address))
+        #expect(SiteIcon.site(of: SiteIcon.address(of: site.name)) == site)
+    }
+
     @Test func iconsReachTheDiskOnlySealed() async throws {
         let mac = FakeMac()
         defer { mac.dispose() }

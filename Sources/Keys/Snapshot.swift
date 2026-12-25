@@ -138,7 +138,7 @@ enum Snapshot {
         var refreshed = Credential(kind: .website, title: "Vercel")
         refreshed.url = "https://vercel.com"
         await draw(RefreshableIcon(credential: refreshed, size: 56, pointed: true).environmentObject(vault).padding(24).background(Theme.panel), size: nil, to: folder, name: "access-icon-refresh")
-        await draw(ProjectLookPicker(symbol: .constant("cart"), tint: .constant(.amber), style: .constant(.bold), image: .constant(nil), sites: vault.projects.flatMap(\.linkedSites)).environmentObject(vault), size: nil, to: folder, name: "look-picker")
+        await draw(ProjectLookPicker(symbol: .constant("cart"), tint: .constant(.amber), style: .constant(.bold), image: .constant(nil), sites: vault.projects.flatMap(\.linkedSites)) { _ in }.environmentObject(vault), size: nil, to: folder, name: "look-picker")
         let styles = HStack(spacing: 18) {
             ForEach(Project.IconStyle.allCases) { style in
                 VStack(spacing: 8) {

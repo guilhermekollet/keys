@@ -56,8 +56,8 @@ Its icon is a solid key pointing down.
   type, with a password generator and an icon of your choice (or the one for its kind).
 - **Site icons**: an access's address brings its site's own icon as soon as you leave the field (a
   ring turns in its place meanwhile, and the usual icon is back if none comes), asked straight from the
-  site, or pick or drop an image of yours. Projects take a picture too, or the icon of a site they
-  link to. Both live in the encrypted vault, so they show offline and go along in backups.
+  site, or pick or drop an image of yours. Projects and subprojects take a picture too, or the
+  icon of any site whose address you type or paste, with those they link to at hand. Both live in the encrypted vault, so they show offline and go along in backups.
   Click an access's icon, or use its menu, to ask the site again whenever you want: a new one can be
   undone, and without an answer the icon stays. **Ajustes › Geral** (Settings › General) gets every
   missing one at once, refreshes those already there, or turns this off.
