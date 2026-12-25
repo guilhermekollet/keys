@@ -273,18 +273,26 @@ struct Badge: View {
 struct ProjectBadge: View {
     let project: Project
     var size: CGFloat = 22
+    @Environment(\.loadingIcons) private var loadingIcons
 
     var body: some View {
-        if let drawn = project.image.flatMap(IconCache.drawn) {
-            IconTile(drawn: drawn, size: size)
-        } else {
-            let color = Theme.color(project.tint)
-            Image(systemName: project.symbol)
-                .iconStyle(project.iconStyle, size: size * 0.46)
-                .foregroundStyle(color)
-                .frame(width: size, height: size)
-                .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+        let loading = loadingIcons.contains(project.id)
+        ZStack {
+            if !loading, let drawn = project.image.flatMap(IconCache.drawn) {
+                IconTile(drawn: drawn, size: size)
+                    .transition(.opacity)
+            } else {
+                let color = Theme.color(project.tint)
+                Image(systemName: project.symbol)
+                    .iconStyle(project.iconStyle, size: size * 0.46)
+                    .foregroundStyle(color)
+                    .opacity(loading ? 0 : 1)
+                    .frame(width: size, height: size)
+                    .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.28, style: .continuous))
+                    .overlay { if loading { LoadingRing(size: size * 0.5, color: color).transition(.opacity) } }
+            }
         }
+        .animation(.easeOut(duration: 0.2), value: loading)
     }
 }
 
@@ -301,8 +309,8 @@ extension Image {
 extension EnvironmentValues {
     /// The open project's icon style, which its accesses' icons follow.
     @Entry var iconStyle = Project.IconStyle.line
-    /// The accesses whose site's icon is on its way.
-    @Entry var loadingIcons: Set<Credential.ID> = []
+    /// The accesses and projects whose icon is on its way.
+    @Entry var loadingIcons: Set<UUID> = []
 }
 
 extension Theme {

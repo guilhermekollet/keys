@@ -59,6 +59,9 @@ enum SiteIcon {
         return Site(name: "\(host):\(port)")
     }
 
+    /// What to type to get to the site called `name`: one on a port of its own needs the "https://".
+    static func address(of name: String) -> String { name.contains(":") ? "https://\(name)" : name }
+
     private static func cleaned(_ host: String) -> String {
         let host = host.lowercased()
         return host.hasSuffix(".") ? String(host.dropLast()) : host

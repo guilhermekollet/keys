@@ -637,7 +637,6 @@
 "Ou solte uma imagem aqui." = "Or drop an image here.";
 "Pede o ícone direto a %@, sem enviar o resto do endereço" = "Asks %@ itself for the icon, without sending the rest of the address";
 "Preencha o endereço do acesso para baixar o ícone do site, ou solte uma imagem aqui." = "Fill in the access's address to get the site's icon, or drop an image here.";
-"Adicione um link ao projeto para baixar o ícone do site dele, ou solte uma imagem aqui." = "Add a link to the project to get its site's icon, or drop an image here.";
 "Ícones dos sites" = "Site icons";
 "Baixar o ícone ao preencher um endereço" = "Get the icon when an address is filled in";
 "Baixar os que faltam" = "Get the missing ones";
@@ -720,3 +719,7 @@
 "Nenhum ícone baixado" = "No icon downloaded";
 "1 ícone baixado" = "1 icon downloaded";
 "%lld ícones baixados" = "%lld icons downloaded";
+"Endereço de um site" = "A site's address";
+"Sites dos links do projeto" = "Sites the project links to";
+"Pede o ícone direto ao site, sem enviar o resto do endereço" = "Asks the site itself for the icon, without sending the rest of the address";
+"Este não é o endereço de um site. Use um como vercel.com." = "This isn't a site's address. Use one like vercel.com.";
