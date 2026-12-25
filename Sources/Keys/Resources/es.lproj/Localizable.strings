@@ -700,3 +700,23 @@
 "Quando, qual programa, qual chave, para onde e o que foi decidido. Fica fora do cofre e não guarda chaves nem o que foi assinado." = "Cuándo, qué programa, qué clave, adónde y qué se decidió. Queda fuera de la bóveda y no guarda claves ni lo firmado.";
 "Ligado" = "Activado";
 "Desligado" = "Desactivado";
+
+"Atualizar ícone do site" = "Actualizar el icono del sitio";
+"Baixar o ícone do site" = "Descargar el icono del sitio";
+"Usar o ícone do site" = "Usar el icono del sitio";
+"Ícone atualizado" = "Icono actualizado";
+"O ícone já é o mais recente" = "El icono ya es el más reciente";
+"%@ não respondeu. O ícone continua o mesmo." = "%@ no respondió. El icono sigue igual.";
+"%@ não tem um ícone para usar. O ícone continua o mesmo." = "%@ no tiene un icono que usar. El icono sigue igual.";
+"Pede de novo os que vieram dos sites. O que você escolheu não muda." = "Vuelve a pedir los que vinieron de los sitios. Lo que elegiste no cambia.";
+"Voltar aos ícones de antes" = "Volver a los iconos de antes";
+"Atualizar" = "Actualizar";
+"Atualizar os ícones dos sites" = "Actualizar los iconos de los sitios";
+"Nenhum ícone mudou" = "Ningún icono cambió";
+"1 ícone atualizado" = "1 icono actualizado";
+"%lld ícones atualizados" = "%lld iconos actualizados";
+"1 site não enviou ícone" = "1 sitio no envió icono";
+"%lld sites não enviaram ícone" = "%lld sitios no enviaron icono";
+"Nenhum ícone baixado" = "Ningún icono descargado";
+"1 ícone baixado" = "1 icono descargado";
+"%lld ícones baixados" = "%lld iconos descargados";

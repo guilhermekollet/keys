@@ -8,6 +8,29 @@ enum MissingIcons: Equatable {
     case finished(found: Int, without: Int)
 }
 
+/// How far asking again for every icon that came from a site is.
+enum IconRefresh: Equatable {
+    case idle
+    case running(done: Int, total: Int)
+    /// Accesses whose icon changed, sites that sent none, and the change's name, to undo it.
+    case finished(updated: Int, without: Int, replaced: UUID?)
+}
+
+/// What came of asking again for one access's icon.
+enum RefreshedIcon: Equatable {
+    /// `replaced` names the change, to undo it.
+    case updated(replaced: UUID)
+    case same
+    /// The icon it had stays.
+    case failed(SiteIcon.Failure)
+}
+
+/// The icons the last refresh took the place of, kept in the vault's memory only, to undo it.
+struct ReplacedIcons {
+    let id = UUID()
+    let icons: [Credential.ID: (before: IconImage?, after: IconImage)]
+}
+
 /// The accesses' site icons: one asked for when its address is typed, or all those missing at once.
 extension Vault {
     /// After an access's address was edited: an icon of the site it was on goes, and the new
@@ -54,27 +77,15 @@ extension Vault {
     /// Asks every site in `sitesWithoutIcon` for its icon, a few at a time. Only when the person
     /// asks: it tells the network, all at once, which sites the vault holds.
     func downloadMissingIcons() async {
-        if case .running = missingIcons { return }
+        guard !isAskingSites else { return }
         let sites = Array(sitesWithoutIcon.keys)
         guard state == .unlocked, !sites.isEmpty else { return }
         missingIcons = .running(done: 0, total: sites.count)
         let work = Task { [weak self] in
-            var icons: [SiteIcon.Site: IconImage] = [:]
-            var done = 0
-            await withTaskGroup(of: (SiteIcon.Site, IconImage?).self) { group in
-                var waiting = sites[...]
-                func startNext() {
-                    guard let site = waiting.popFirst() else { return }
-                    group.addTask { [weak self] in (site, try? await self?.findIcon(of: site)) }
-                }
-                for _ in 0..<4 { startNext() }
-                while let (site, icon) = await group.next() {
-                    guard !Task.isCancelled else { return }
-                    done += 1
-                    icons[site] = icon
-                    self?.missingIcons = .running(done: done, total: sites.count)
-                    startNext()
-                }
+            let icons = await Self.ask(sites) { [weak self] in
+                try await self?.findIcon(of: $0)
+            } progress: { [weak self] in
+                self?.missingIcons = .running(done: $0, total: sites.count)
             }
             guard let self, !Task.isCancelled, state == .unlocked else { return }
             // All in one change, so the vault is saved once.
@@ -86,6 +97,156 @@ extension Vault {
             }
             missingIcons = .finished(found: found, without: sites.count - icons.count)
         }
+        await finish(work)
+    }
+
+    // MARK: Asking again
+
+    /// The accesses in use showing an icon that came from their site, by the site to ask.
+    var sitesWithIcon: [SiteIcon.Site: Int] {
+        projects.filter { !$0.isArchived }.flatMap(\.credentials).reduce(into: [:]) { sites, credential in
+            guard credential.hasSiteIcon, let site = SiteIcon.site(of: credential.url) else { return }
+            sites[site, default: 0] += 1
+        }
+    }
+
+    /// Asks an access's site for its icon again, never settling for the one in the vault. It takes
+    /// the place of whatever the access shows, even something the person chose: only they ask for
+    /// this. The other accesses with that site's icon change along. Without an answer nothing does.
+    func refreshIcon(of id: Credential.ID, report: ((RefreshedIcon, SiteIcon.Site) -> Void)? = nil) {
+        guard state == .unlocked, iconDownloads[id] == nil,
+              let asked = credential(id), let site = SiteIcon.site(of: asked.url) else { return }
+        let report = report ?? { [weak self] in self?.tell($0, about: $1) }
+        iconDownloads[id] = Task { [weak self] in
+            guard let self else { return }
+            let answer: Result<IconImage, Error>
+            do { answer = .success(try await SiteIcon.icon(of: site, using: iconFetcher)) } catch { answer = .failure(error) }
+            // Cancelled, another download may already be in its place.
+            guard !Task.isCancelled else { return }
+            iconDownloads[id] = nil
+            // Edited meanwhile, the access isn't the one that was asked about.
+            guard state == .unlocked, let now = credential(id), SiteIcon.site(of: now.url) == site,
+                  now.image == asked.image, now.symbol == asked.symbol else { return }
+            switch answer {
+            case .success(let icon):
+                let changed = replaceIcons { credential in
+                    guard credential.id == id || (credential.hasSiteIcon && SiteIcon.site(of: credential.url) == site) else { return nil }
+                    return icon
+                }
+                if changed > 0, let replaced = replacedIcons?.id {
+                    report(.updated(replaced: replaced), site)
+                } else {
+                    report(.same, site)
+                }
+            case .failure(let error):
+                report(.failed(error as? SiteIcon.Failure ?? .unreachable(site.name)), site)
+            }
+        }
+    }
+
+    /// Asks every site in `sitesWithIcon` again, a few at a time. What the person chose isn't
+    /// touched. Only when they ask, for the same reason as `downloadMissingIcons`.
+    func refreshIcons() async {
+        guard !isAskingSites else { return }
+        let sites = Array(sitesWithIcon.keys)
+        guard state == .unlocked, !sites.isEmpty else { return }
+        iconRefresh = .running(done: 0, total: sites.count)
+        let fetcher = iconFetcher
+        let work = Task { [weak self] in
+            let icons = await Self.ask(sites) {
+                try await SiteIcon.icon(of: $0, using: fetcher)
+            } progress: { [weak self] in
+                self?.iconRefresh = .running(done: $0, total: sites.count)
+            }
+            guard let self, !Task.isCancelled, state == .unlocked else { return }
+            let updated = replaceIcons { credential in
+                guard credential.hasSiteIcon, let site = SiteIcon.site(of: credential.url) else { return nil }
+                return icons[site]
+            }
+            iconRefresh = .finished(updated: updated, without: sites.count - icons.count, replaced: updated > 0 ? replacedIcons?.id : nil)
+        }
+        await finish(work)
+    }
+
+    /// Brings back the icons a refresh replaced, where they weren't changed again since.
+    func undoIconRefresh(_ id: UUID) {
+        guard state == .unlocked, let replaced = replacedIcons, replaced.id == id else { return }
+        updateCredentials { credential in
+            guard let icon = replaced.icons[credential.id], credential.image == icon.after else { return }
+            credential.image = icon.before
+        }
+        replacedIcons = nil
+        if case .finished(_, _, id) = iconRefresh { iconRefresh = .idle }
+    }
+
+    /// Gives each access the icon `new` has for it, and keeps the ones replaced. Returns how many changed.
+    private func replaceIcons(_ new: (Credential) -> IconImage?) -> Int {
+        var replaced: [Credential.ID: (before: IconImage?, after: IconImage)] = [:]
+        updateCredentials { credential in
+            guard let icon = new(credential), credential.image != icon else { return }
+            replaced[credential.id] = (credential.image, icon)
+            credential.image = icon
+        }
+        // Nothing replaced leaves the last change there to undo.
+        if !replaced.isEmpty { replacedIcons = ReplacedIcons(icons: replaced) }
+        return replaced.count
+    }
+
+    /// Says at the foot of the window what came of a refresh.
+    private func tell(_ result: RefreshedIcon, about site: SiteIcon.Site) {
+        switch result {
+        case .updated(let replaced):
+            Toaster.shared.show(Toast(
+                text: localized("Ícone atualizado"), symbol: "arrow.clockwise", seconds: 6, countdown: true,
+                actionTitle: localized("Desfazer"), action: { [weak self] in self?.undoIconRefresh(replaced) }
+            ))
+        case .same:
+            Toaster.shared.show(Toast(text: localized("O ícone já é o mais recente"), symbol: "checkmark", seconds: 2.5))
+        case .failed(.unreachable):
+            Toaster.shared.show(Toast(text: localized("\(site.name) não respondeu. O ícone continua o mesmo."), symbol: "wifi.exclamationmark", seconds: 5))
+        case .failed(.noIcon):
+            Toaster.shared.show(Toast(text: localized("\(site.name) não tem um ícone para usar. O ícone continua o mesmo."), symbol: "photo", seconds: 5))
+        }
+    }
+
+    // MARK: Many sites at once
+
+    /// Whether many sites are being asked at once, for the missing icons or for new ones.
+    var isAskingSites: Bool {
+        if case .running = missingIcons { return true }
+        if case .running = iconRefresh { return true }
+        return false
+    }
+
+    /// Asks `sites` with `find`, four at a time, telling how many are done. Those without an
+    /// answer aren't in the result.
+    private static func ask(
+        _ sites: [SiteIcon.Site],
+        _ find: @escaping @MainActor (SiteIcon.Site) async throws -> IconImage?,
+        progress: @MainActor (Int) -> Void
+    ) async -> [SiteIcon.Site: IconImage] {
+        var icons: [SiteIcon.Site: IconImage] = [:]
+        var done = 0
+        await withTaskGroup(of: (SiteIcon.Site, IconImage?).self) { group in
+            var waiting = sites[...]
+            func startNext() {
+                guard let site = waiting.popFirst() else { return }
+                group.addTask { (site, try? await find(site)) }
+            }
+            for _ in 0..<4 { startNext() }
+            while let (site, icon) = await group.next() {
+                guard !Task.isCancelled else { return }
+                done += 1
+                icons[site] = icon
+                progress(done)
+                startNext()
+            }
+        }
+        return icons
+    }
+
+    /// Waits for `work`, which locking the vault cancels meanwhile.
+    private func finish(_ work: Task<Void, Never>) async {
         let id = UUID()
         iconDownloads[id] = work
         await work.value
@@ -98,6 +259,8 @@ extension Vault {
         iconDownloads.values.forEach { $0.cancel() }
         iconDownloads = [:]
         missingIcons = .idle
+        iconRefresh = .idle
+        replacedIcons = nil
         IconCache.empty()
     }
 
@@ -134,4 +297,10 @@ extension Vault {
 extension Credential {
     /// Whether it shows only its kind's icon: no picture, and none picked by the person.
     var lacksIcon: Bool { image == nil && symbol == nil }
+
+    /// Whether it shows the icon its site gave, not something the person chose.
+    var hasSiteIcon: Bool {
+        guard let from = image?.site else { return false }
+        return from == SiteIcon.site(of: url)?.name
+    }
 }

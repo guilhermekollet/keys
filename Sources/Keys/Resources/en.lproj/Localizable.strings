@@ -700,3 +700,23 @@
 "Quando, qual programa, qual chave, para onde e o que foi decidido. Fica fora do cofre e não guarda chaves nem o que foi assinado." = "When, which program, which key, where to and what was decided. It's kept outside the vault and holds no keys, nor what was signed.";
 "Ligado" = "On";
 "Desligado" = "Off";
+
+"Atualizar ícone do site" = "Refresh the site's icon";
+"Baixar o ícone do site" = "Get the site's icon";
+"Usar o ícone do site" = "Use the site's icon";
+"Ícone atualizado" = "Icon updated";
+"O ícone já é o mais recente" = "The icon is already the latest";
+"%@ não respondeu. O ícone continua o mesmo." = "%@ didn't answer. The icon stays the same.";
+"%@ não tem um ícone para usar. O ícone continua o mesmo." = "%@ has no icon to use. The icon stays the same.";
+"Pede de novo os que vieram dos sites. O que você escolheu não muda." = "Asks again for the ones that came from the sites. What you chose doesn't change.";
+"Voltar aos ícones de antes" = "Bring back the earlier icons";
+"Atualizar" = "Refresh";
+"Atualizar os ícones dos sites" = "Refresh the sites' icons";
+"Nenhum ícone mudou" = "No icon changed";
+"1 ícone atualizado" = "1 icon updated";
+"%lld ícones atualizados" = "%lld icons updated";
+"1 site não enviou ícone" = "1 site sent no icon";
+"%lld sites não enviaram ícone" = "%lld sites sent no icon";
+"Nenhum ícone baixado" = "No icon downloaded";
+"1 ícone baixado" = "1 icon downloaded";
+"%lld ícones baixados" = "%lld icons downloaded";

@@ -437,6 +437,9 @@ final class Vault: ObservableObject {
     @Published var iconDownloads: [UUID: Task<Void, Never>] = [:]
     /// How the download of every missing icon is going, for Settings.
     @Published var missingIcons = MissingIcons.idle
+    /// The same for asking again for the icons already there, and what the last time replaced.
+    @Published var iconRefresh = IconRefresh.idle
+    @Published var replacedIcons: ReplacedIcons?
 
     // MARK: Saving
 
