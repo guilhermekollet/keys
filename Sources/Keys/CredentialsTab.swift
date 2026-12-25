@@ -17,6 +17,7 @@ struct CredentialsSection: View {
     let put: (Credential.ID, CredentialFolder.ID?) -> Void
     let putInNewFolder: (Credential.ID) -> Void
     let delete: (Credential.ID) -> Void
+    @EnvironmentObject private var vault: Vault
 
     var body: some View {
         Card {
@@ -44,6 +45,7 @@ struct CredentialsSection: View {
                                 CredentialDestinations(destinations: destinations) { duplicate(credential.id, $0) }
                             }
                             .disabled(credential.isEmpty)
+                            RefreshIconItem(credential: credential, vault: vault)
                             Divider()
                             Button(localized("Apagar acesso…"), role: .destructive) { delete(credential.id) }
                         }
@@ -128,7 +130,7 @@ struct CredentialIcon: View {
 
     var body: some View {
         ZStack {
-            if let drawn = credential.image.flatMap(IconCache.drawn) {
+            if !loading, let drawn = credential.image.flatMap(IconCache.drawn) {
                 IconTile(drawn: drawn, size: size)
                     .transition(.opacity)
             } else {
@@ -144,6 +146,66 @@ struct CredentialIcon: View {
         // A site's icon arrives a moment after its address is typed.
         .animation(.easeOut(duration: 0.25), value: credential.image)
         .animation(.easeOut(duration: 0.2), value: loading)
+    }
+}
+
+/// An access's icon that asks its site for it again on a click, with an arrow over its corner
+/// while the pointer is there. One the person chose is only shown: the menu can replace it.
+struct RefreshableIcon: View {
+    let credential: Credential
+    let size: CGFloat
+    /// Shows the arrow from the start, for the screenshots `--snapshot` takes.
+    var pointed = false
+    @EnvironmentObject private var vault: Vault
+    @Environment(\.loadingIcons) private var loadingIcons
+    @State private var hovering = false
+
+    var body: some View {
+        if let site = SiteIcon.site(of: credential.url), credential.lacksIcon || credential.hasSiteIcon {
+            let loading = loadingIcons.contains(credential.id)
+            Button { vault.refreshIcon(of: credential.id) } label: {
+                CredentialIcon(credential: credential, size: size)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: 20, height: 20)
+                            .background(Theme.accent, in: Circle())
+                            .offset(x: 5, y: 5)
+                            .opacity((hovering || pointed) && !loading ? 1 : 0)
+                            .animation(.easeOut(duration: 0.15), value: hovering)
+                    }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .help(localized("Pede o ícone direto a \(site.name), sem enviar o resto do endereço"))
+            .accessibilityLabel(credential.refreshIconTitle)
+        } else {
+            CredentialIcon(credential: credential, size: size)
+        }
+    }
+}
+
+/// The same in an access's menus, where there is a site to ask.
+struct RefreshIconItem: View {
+    let credential: Credential
+    let vault: Vault
+
+    var body: some View {
+        if SiteIcon.site(of: credential.url) != nil {
+            Divider()
+            Button(credential.refreshIconTitle) { vault.refreshIcon(of: credential.id) }
+                .disabled(vault.loadingIcons.contains(credential.id))
+        }
+    }
+}
+
+private extension Credential {
+    /// Says when it takes the place of something the person chose.
+    var refreshIconTitle: String {
+        if hasSiteIcon { return localized("Atualizar ícone do site") }
+        return lacksIcon ? localized("Baixar o ícone do site") : localized("Usar o ícone do site")
     }
 }
 
@@ -253,7 +315,7 @@ struct CredentialEditor: View {
     private var readContent: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(spacing: 8) {
-                CredentialIcon(credential: credential, size: 56)
+                RefreshableIcon(credential: credential, size: 56)
                 Text(credential.displayTitle.isEmpty ? localized("Sem nome") : credential.displayTitle)
                     .font(Theme.display(21))
                     .multilineTextAlignment(.center)
@@ -502,6 +564,7 @@ struct CredentialEditor: View {
                 CredentialDestinations(destinations: destinations, move: duplicate)
             }
             .disabled(credential.isEmpty)
+            RefreshIconItem(credential: credential, vault: vault)
             Divider()
             Button(localized("Apagar acesso…"), role: .destructive, action: delete)
         } label: {

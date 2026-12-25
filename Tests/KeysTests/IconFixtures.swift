@@ -319,6 +319,15 @@ func strangePicturesDraw() -> [Bool] {
     [Picture.data(64, 64), Picture.data(128, 128, as: "public.jpeg"), Data("x".utf8)].map { IconImage(png: $0, site: nil).drawn() != nil }
 }
 
+extension Credential {
+    /// An access showing an icon its site gave some time ago, unlike the one `FakeSites` gives now.
+    static func on(_ site: String) -> Credential {
+        var access = Credential(title: site, url: "https://\(site)")
+        access.image = icon(site: site, gray: 0.1)
+        return access
+    }
+}
+
 extension Vault {
     /// An open vault in memory with these accesses in one project.
     static func holding(_ accesses: [Credential], sites: FakeSites) -> Vault {
@@ -337,6 +346,14 @@ extension Vault {
         projects[0].credentials[0].url = url
         addressChanged(of: access.id, from: access.url)
         await iconsSettled()
+    }
+
+    /// Asks again for the icon of the access at `index`, and what came of it.
+    func refreshed(_ index: Int) async -> RefreshedIcon? {
+        var result: RefreshedIcon?
+        refreshIcon(of: projects[0].credentials[index].id) { answer, _ in result = answer }
+        await iconsSettled()
+        return result
     }
 
     func iconsSettled() async { for download in iconDownloads.values { await download.value } }

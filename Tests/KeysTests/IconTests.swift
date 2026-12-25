@@ -290,6 +290,98 @@ struct VaultIconTests {
         #expect(vault.projectsStayUnstamped)
     }
 
+    // MARK: Asking again
+
+    @Test func askingAgainBringsTheSitesNewIcon() async {
+        let sites = FakeSites.plain(["a.com"])
+        var chosen = Credential(title: "chosen", url: "https://a.com")
+        chosen.image = icon()
+        let vault = Vault.holding([.on("a.com"), .on("a.com"), chosen, .on("b.com")], sites: sites)
+        let old = vault.projects[0].credentials.map(\.image)
+        guard case .updated(let replaced) = await vault.refreshed(0) else { Issue.record("not updated"); return }
+        let new = vault.projects[0].credentials.map(\.image)
+        // It asked, though the vault had one, and the other access on the site follows.
+        #expect(!sites.asked.isEmpty)
+        #expect(new[0] != old[0] && new[1] == new[0])
+        #expect(new[2...] == old[2...])
+        #expect(vault.projectsStayUnstamped)
+        #expect(await vault.refreshed(0) == .same)
+        // The second time replaced nothing, so the first can still be undone.
+        vault.undoIconRefresh(replaced)
+        #expect(vault.projects[0].credentials.map(\.image) == old)
+        #expect(vault.replacedIcons == nil)
+    }
+
+    @Test func withoutAnAnswerTheIconStays() async {
+        let vault = Vault.holding([.on("a.com"), .on("b.com")], sites: FakeSites(["https://a.com/": FakeSites.offline]))
+        let old = vault.projects
+        #expect(await vault.refreshed(0) == .failed(.unreachable("a.com")))
+        #expect(await vault.refreshed(1) == .failed(.noIcon("b.com")))
+        #expect(vault.projects == old)
+        #expect(vault.loadingIcons.isEmpty)
+    }
+
+    @Test func aChosenIconChangesOnlyWhenAskedAndComesBack() async {
+        var picture = Credential(title: "picture", url: "https://a.com")
+        picture.image = icon()
+        let vault = Vault.holding([picture, Credential(title: "symbol", url: "https://a.com", symbol: "star")], sites: .plain(["a.com"]))
+        let old = vault.projects[0].credentials
+        for index in old.indices {
+            guard case .updated(let replaced) = await vault.refreshed(index) else { Issue.record("not updated"); return }
+            #expect(vault.projects[0].credentials[index].hasSiteIcon)
+            vault.undoIconRefresh(replaced)
+            #expect(vault.projects[0].credentials == old)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aRefreshThatArrivesLateDoesNotUndoAnEdit() async {
+        let sites = FakeSites.plain(["a.com"], holding: true)
+        let vault = Vault.holding([.on("a.com")], sites: sites)
+        let id = vault.projects[0].credentials[0].id
+        var told = false
+        vault.refreshIcon(of: id) { _, _ in told = true }
+        #expect(vault.loadingIcons == [id])
+        vault.projects[0].credentials[0].image = icon()
+        while !vault.loadingIcons.isEmpty { sites.release(); await Task.yield() }
+        #expect(vault.iconSites == ["own"])
+        #expect(!told)
+    }
+
+    @Test func anAccessWithoutASiteHasNothingToAsk() {
+        let vault = Vault.holding([Credential(title: "x", url: "postgres://a.com")], sites: FakeSites([:]))
+        vault.refreshIcon(of: vault.projects[0].credentials[0].id)
+        #expect(vault.loadingIcons.isEmpty)
+    }
+
+    @Test func refreshingThemAllLeavesWhatWasChosen() async {
+        let sites = FakeSites.plain(["a.com", "c.com"])
+        var chosen = Credential(title: "chosen", url: "https://c.com")
+        chosen.image = icon()
+        let vault = Vault.holding([.on("a.com"), .on("a.com"), .on("b.com"), chosen, Credential(title: "bare", url: "https://c.com")], sites: sites)
+        let old = vault.projects[0].credentials.map(\.image)
+        await vault.refreshIcons()
+        guard case .finished(updated: 2, without: 1, let replaced?) = vault.iconRefresh else { Issue.record("\(vault.iconRefresh)"); return }
+        let new = vault.projects[0].credentials.map(\.image)
+        #expect(new[0] != old[0] && new[1] == new[0])
+        #expect(new[2...] == old[2...])
+        // Each site once, and only those whose icon is in use.
+        #expect(sites.asked.filter { $0 == "https://a.com/" }.count == 1)
+        #expect(!sites.asked.contains { $0.contains("c.com") })
+        #expect(!vault.isAskingSites && vault.iconDownloads.isEmpty)
+        vault.undoIconRefresh(replaced)
+        #expect(vault.projects[0].credentials.map(\.image) == old)
+        #expect(vault.iconRefresh == .idle)
+    }
+
+    @Test func lockingForgetsTheReplacedIcons() async {
+        let vault = Vault.holding([.on("a.com")], sites: .plain(["a.com"]))
+        await vault.refreshIcons()
+        #expect(vault.replacedIcons != nil)
+        vault.forgetIcons()
+        #expect(vault.replacedIcons == nil)
+        #expect(vault.iconRefresh == .idle)
+    }
+
     @Test func iconsReachTheDiskOnlySealed() async throws {
         let mac = FakeMac()
         defer { mac.dispose() }

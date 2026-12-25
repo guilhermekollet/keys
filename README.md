@@ -58,7 +58,9 @@ Its icon is a solid key pointing down.
   ring turns in its place meanwhile, and the usual icon is back if none comes), asked straight from the
   site, or pick or drop an image of yours. Projects take a picture too, or the icon of a site they
   link to. Both live in the encrypted vault, so they show offline and go along in backups.
-  **Ajustes › Geral** (Settings › General) gets every missing one at once, or turns this off.
+  Click an access's icon, or use its menu, to ask the site again whenever you want: a new one can be
+  undone, and without an answer the icon stays. **Ajustes › Geral** (Settings › General) gets every
+  missing one at once, refreshes those already there, or turns this off.
 - **Folders** group a project's accesses: create one from the add button, drag accesses onto it or
   use **Move to folder**, and fold it to a line. Deleting a folder keeps its accesses. For
   folders inside folders, use subprojects.

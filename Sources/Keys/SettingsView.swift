@@ -216,7 +216,8 @@ private struct VaultSettings: View {
     }
 }
 
-/// Whether accesses get their site's icon by themselves, and a button for those still without one.
+/// Whether accesses get their site's icon by themselves, a button for those still without one, and
+/// one to ask again for the icons already there.
 struct SiteIconsGroup: View {
     @EnvironmentObject private var vault: Vault
     @AppStorage(Preferences.siteIconsKey) private var siteIcons = true
@@ -232,8 +233,21 @@ struct SiteIconsGroup: View {
                 HStack(spacing: 10) {
                     if isRunning { ProgressView().controlSize(.small) }
                     Button(localized("Baixar")) { Task { await vault.downloadMissingIcons() } }
-                        .disabled(isRunning || missing == 0)
+                        .disabled(vault.isAskingSites || missing == 0)
                         .accessibilityLabel(localized("Baixar os que faltam"))
+                }
+            }
+            SettingsRow(refreshStatus, detail: localized("Pede de novo os que vieram dos sites. O que você escolheu não muda.")) {
+                HStack(spacing: 10) {
+                    if isRefreshing { ProgressView().controlSize(.small) }
+                    // Until something else is replaced: only the last change can be undone.
+                    if case .finished(_, _, let replaced?) = vault.iconRefresh, vault.replacedIcons?.id == replaced {
+                        Button(localized("Desfazer")) { vault.undoIconRefresh(replaced) }
+                            .accessibilityLabel(localized("Voltar aos ícones de antes"))
+                    }
+                    Button(localized("Atualizar")) { Task { await vault.refreshIcons() } }
+                        .disabled(vault.isAskingSites || downloaded == 0)
+                        .accessibilityLabel(localized("Atualizar os ícones dos sites"))
                 }
             }
         }
@@ -242,6 +256,32 @@ struct SiteIconsGroup: View {
     private var isRunning: Bool {
         if case .running = vault.missingIcons { return true }
         return false
+    }
+
+    private var isRefreshing: Bool {
+        if case .running = vault.iconRefresh { return true }
+        return false
+    }
+
+    private var downloaded: Int { vault.sitesWithIcon.values.reduce(0, +) }
+
+    private var refreshStatus: String {
+        switch vault.iconRefresh {
+        case .running(let done, let total):
+            return localized("\(done) de \(total) sites")
+        case .finished(let updated, let without, _):
+            let changed = switch updated {
+            case 0: localized("Nenhum ícone mudou")
+            case 1: localized("1 ícone atualizado")
+            default: localized("\(updated) ícones atualizados")
+            }
+            guard without > 0 else { return changed }
+            return changed + " · " + (without == 1 ? localized("1 site não enviou ícone") : localized("\(without) sites não enviaram ícone"))
+        case .idle:
+            if vault.state != .unlocked { return localized("O cofre está trancado.") }
+            if downloaded == 0 { return localized("Nenhum ícone baixado") }
+            return downloaded == 1 ? localized("1 ícone baixado") : localized("\(downloaded) ícones baixados")
+        }
     }
 
     private var missing: Int { vault.sitesWithoutIcon.values.reduce(0, +) }
